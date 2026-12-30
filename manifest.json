@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 1,
+  "id": "osd.language_nt",
+  "name": "Language OSD_nt",
+  "version": "1.0.0",
+  "author": "specSach",
+  "description": "A theme-aware keyboard layout indicator for Omarchy Shell.",
+  "kinds": ["service"],
+  "entryPoints": { "service": "Service.qml" }
+}
