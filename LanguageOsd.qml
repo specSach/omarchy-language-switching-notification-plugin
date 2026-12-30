@@ -1,31 +1,50 @@
 import QtQuick
 import Quickshell
+import Quickshell.Hyprland
 import Quickshell.Wayland
 import qs.Commons
 import "." as Local
+import "Config.js" as Config
 
 PanelWindow {
   id: panel
-  required property bool opened
-  required property var options
-  required property var dock
-  required property var labels
-  required property int selection
-  required property string caption
-  readonly property bool topEdge: options.position.startsWith("top")
-  readonly property bool leftEdge: options.position.endsWith("left")
+  required property var controller
+  required property bool requested
+  readonly property var options: Config.resolve(controller.preferences.values, screen?.name || "")
+  readonly property string mode: controller.previewing ? options.style : Config.profile(options, controller.app, controller.fullscreen)
+  readonly property bool opened: requested && mode !== "hide"
+  readonly property string position: options.position
+  readonly property bool topEdge: position.startsWith("top")
+  readonly property bool bottomEdge: position.startsWith("bottom")
+  readonly property bool leftEdge: position.endsWith("left")
+  readonly property bool rightEdge: position.endsWith("right")
   readonly property int travel: Style.space(10)
-  readonly property int gap: Style.space(options.margin)
-  readonly property int clearance: dock.visibility && dock.visibility !== "off" ? Style.space(56) : 0
-  readonly property int horizontalGap: gap + (dock.position === (leftEdge ? "left" : "right") ? clearance : 0)
-  readonly property int verticalGap: gap + (dock.position === (topEdge ? "top" : "bottom") ? clearance : 0)
-  property real progress: opened ? 1 : 0
-  Behavior on progress {
-    NumberAnimation {
-      duration: panel.options.animationsEnabled ? Style.duration(panel.opened ? panel.options.animationIn : panel.options.animationOut) : 0
-      easing.type: Easing.OutCubic
-    }
+  readonly property var dock: controller.dock
+  // Follow Omarchy's icon, inset and gap metrics, including text scaling.
+  readonly property int shelf: options.avoidOverlaps && dock.visibility && dock.visibility !== "off"
+    ? Math.round(36 * Style.fontScale) + 2 * Style.spacing.md + Style.spacing.xs : 0
+  readonly property int extra: {
+    if (!options.avoidOverlaps || !screen) return 0
+    const levels = controller.overlayLayers[screen.name]?.levels
+    if (!levels) return 0
+    return Config.clearance([...(levels["2"] || []), ...(levels["3"] || [])],
+      screen, position, screen.width, screen.height)
   }
+  readonly property int gapX: Style.space(options.marginX) + (dock.position === (leftEdge ? "left" : "right") ? shelf : 0)
+  readonly property int gapY: Style.space(options.marginY) + Math.max(extra, dock.position === (topEdge ? "top" : "bottom") ? shelf : 0)
+  property real progress: 0
+  function animate() {
+    motion.stop()
+    const duration = options.animationsEnabled ? Style.duration(opened ? options.animationIn : options.animationOut) : 0
+    if (!duration) { progress = opened ? 1 : 0; return }
+    motion.duration = duration
+    motion.to = opened ? 1 : 0
+    motion.start()
+  }
+  property bool ready: false
+  Component.onCompleted: { ready = true; animate() }
+  onOpenedChanged: if (ready) animate()
+  NumberAnimation { id: motion; target: panel; property: "progress"; easing.type: Easing.OutCubic }
   visible: opened || progress > 0
   color: "transparent"
   WlrLayershell.namespace: "omarchy-osd"
@@ -34,29 +53,43 @@ PanelWindow {
   mask: Region {}
   exclusionMode: ExclusionMode.Normal
   exclusiveZone: 0
-  anchors {
-    right: !panel.leftEdge
-    left: panel.leftEdge
-    bottom: !panel.topEdge
-    top: panel.topEdge
-  }
+  anchors { right: panel.rightEdge; left: panel.leftEdge; bottom: panel.bottomEdge; top: panel.topEdge }
   margins {
-    right: panel.leftEdge ? 0 : panel.horizontalGap
-    left: panel.leftEdge ? panel.horizontalGap : 0
-    bottom: panel.topEdge ? 0 : Math.max(0, panel.verticalGap - panel.travel)
-    top: panel.topEdge ? Math.max(0, panel.verticalGap - panel.travel) : 0
+    right: panel.rightEdge ? panel.gapX : 0
+    left: panel.leftEdge ? panel.gapX : 0
+    bottom: panel.bottomEdge ? Math.max(0, panel.gapY - panel.travel) : 0
+    top: panel.topEdge ? Math.max(0, panel.gapY - panel.travel) : 0
   }
-  implicitWidth: card.implicitWidth
-  implicitHeight: card.implicitHeight + Math.min(verticalGap, travel)
+  // The card morphs inside a stable, click-through layer. No Wayland resize
+  // round trip per animation frame and no clipping when the pill stretches.
+  implicitWidth: Math.max(1, Math.min(Style.space(560), (screen?.width || 800) - 2 * gapX))
+  implicitHeight: Math.min(Style.space(150), screen?.height || 200)
   Local.LayoutIndicator {
     id: card
+    readonly property var host: panel.controller
     options: panel.options
-    labels: panel.labels
-    selection: panel.selection
-    caption: panel.caption
-    animateSwitch: panel.labels.length > 1
+    mode: panel.mode
+    labels: host.codes
+    selection: host.selection
+    caption: host.translations.t("layout")
+    languageName: host.languageName
+    expanded: host.expanded
+    streak: host.streak
+    caps: host.caps
+    lockKind: host.lockKind
+    lockOn: lockKind === "caps" ? host.caps : host.num
+    lockText: host.translations.t(lockOn ? "on" : "off")
+    animate: panel.opened && panel.progress > 0
+    sequence: host.sequence
+    dwell: host.duration
     opacity: panel.progress
-    scale: 0.97 + 0.03 * panel.progress
-    y: Math.min(panel.verticalGap, panel.travel) * (panel.topEdge ? panel.progress : 1 - panel.progress)
+    transformOrigin: panel.rightEdge ? Item.Right : panel.leftEdge ? Item.Left : Item.Center
+    scale: (panel.options.motion === "fade" ? 1 : 0.97 + 0.03 * panel.progress) * Math.min(1, parent.width / Math.max(1,width))
+    x: panel.leftEdge ? 0 : panel.rightEdge ? parent.width - width : Math.round((parent.width - width) / 2)
+    y: {
+      const gap = Math.min(panel.gapY, panel.travel)
+      const dy = panel.options.motion === "fade" ? 0 : gap * (1 - panel.progress)
+      return panel.topEdge ? gap - dy : panel.bottomEdge ? parent.height - height - gap + dy : Math.round((parent.height - height) / 2) + dy
+    }
   }
 }

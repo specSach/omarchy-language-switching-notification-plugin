@@ -3,6 +3,7 @@ const assert = require("node:assert/strict")
 const fs = require("node:fs")
 const path = require("node:path")
 const model = require("../LayoutModel.js")
+const config = require("../Config.js")
 
 const keyboard = (name, index, layout = "us,ru") => ({ name, layout, active_layout_index: index })
 
@@ -55,20 +56,74 @@ test("Fcitx uses XKB for the primary keyboard and its own label for engines", ()
 })
 
 test("bad configuration falls back safely; layout labels cannot inject markup", () => {
-  assert.deepEqual(model.settings("{"), model.settings("{}"))
-  assert.equal(model.settings('{"displayDuration":-100}').displayDuration, 250)
-  assert.equal(model.settings('{"position":"center"}').position, "bottom-right")
+  assert.equal(config.parse("{"), null)
+  assert.equal(config.validate({ displayDuration: -100 }).values.displayDuration, 250)
+  assert.deepEqual(config.validate({position:"bad",aliases:{ EN: "<b>" }}).errors, ["position","aliases.EN"])
+  assert.deepEqual(config.validate(JSON.parse('{"profiles":{"__proto__":"hide"}}')).values.profiles, {})
   assert.deepEqual(model.labels({ layout: "<img src=x>" }, {}), ["IMG"])
 })
 
-test("the plugin ships one nonempty caption per Omarchy locale", () => {
+test("cached event descriptions disambiguate variants without splitting commas", () => {
+  const {descriptions} = model.catalog(`- layout: 'us'
+  variant: ''
+  brief: 'en'
+  description: English (US)
+- layout: 'us'
+  variant: 'intl'
+  brief: 'en'
+  description: English (US, intl.)`)
+  const k = {layout:"us,us",variant:",intl"}
+  assert.equal(model.eventIndex(k, "English (US, intl.)", descriptions), 1)
+  assert.equal(model.eventIndex(k, "Unknown", descriptions), -1)
+  assert.equal(model.eventIndex({layout:"us,us"}, "English (US)", descriptions), -1)
+})
+
+test("app overrides take precedence over smart fullscreen and games", () => {
+  const o = config.resolve(config.validate({
+    smart:true, profiles:{"Steam_App_1":"classic", "OBS":"hide"}, games:"hide"
+  }).values, "")
+  assert.equal(config.profile(o, "steam_app_1", true), "classic")
+  assert.equal(config.profile(o, "steam_app_2", false), "hide")
+  assert.equal(config.profile(o, "obs", false), "hide")
+  assert.equal(config.profile(o, "foot", false), "minimal")
+  assert.equal(config.profile(o, "mpv", true), "micro")
+  assert.equal(config.profile(o, "libreoffice-impress", true), "hide")
+})
+
+test("display overrides don't affect other monitors or the saved config", () => {
+  const raw={margin:12, screens:{"DP-1":{position:"center",marginX:31}}}
+  const overrides = config.resolve(raw,"DP-1")
+  assert.deepEqual([overrides.position,overrides.marginX,overrides.marginY],["center",31,12])
+  assert.equal(config.resolve(raw,"eDP-1").position,"bottom-right")
+  assert.equal(raw.marginX,undefined)
+})
+
+test("rapid switches shorten travel and extend dwell within limits", () => {
+  const o=config.resolve({},"")
+  const times=[1,2,3,5].map(count=>config.timing(o,"dynamic",count))
+  assert.ok(times[0].dwell < times[1].dwell && times[1].dwell < times[2].dwell)
+  assert.ok(times[0].switchMs > times[1].switchMs && times[1].switchMs > times[2].switchMs)
+  assert.equal(times[3].switchMs,0)
+  assert.equal(config.timing({...o,adaptiveTimer:false},"micro",3).dwell,900)
+})
+
+test("the keyboard only displaces an indicator on its own edge", () => {
+  const keyboard=[{namespace:"wvkbd",y:1380,h:300}]
+  assert.equal(config.clearance(keyboard,{y:600},"bottom-left",1920,1080),300)
+  assert.equal(config.clearance(keyboard,{y:600},"top",1920,1080),0)
+})
+
+test("every Omarchy locale covers the settings, switches and core language names", () => {
   const directory = path.resolve(__dirname, "../i18n")
   const files = fs.readdirSync(directory).filter(name => name.endsWith(".json"))
   const registry = "/usr/share/omarchy/default/i18n/locales.json"
   const expected = fs.existsSync(registry) ? Object.keys(JSON.parse(fs.readFileSync(registry))) : ["en", "ru"]
+  assert.ok(files.length >= 50)
   for (const locale of expected) assert.ok(files.includes(`${locale}.json`), locale)
+  const keys = Object.keys(require("../i18n/en.json")).filter(key => !key.startsWith("lang."))
   for (const name of files) {
     const data = JSON.parse(fs.readFileSync(path.join(directory, name)))
     assert.ok(typeof data.layout === "string" && data.layout.trim(), name)
+    for (const key of [...keys, "lang.EN", "lang.RU"]) assert.ok(data[key]?.trim(), name + key)
   }
 })

@@ -1,0 +1,30 @@
+import QtQuick
+import Quickshell
+import Quickshell.Wayland
+import qs.Commons
+import qs.Commons as Commons
+import qs.Ui
+import "." as Local
+
+Item {
+  id: root
+  required property var controller
+  OverlayWindow {
+    id: win
+    shown: true
+    WlrLayershell.namespace: "omarchy-keyboard-panel"
+    Rectangle {
+      anchors.fill: parent
+      color: Util.alpha(Commons.Color.background, 0.47)
+      MouseArea { anchors.fill: parent; onClicked: root.controller.settingsOpen = false }
+      Local.SettingsPane {
+        anchors.centerIn: parent
+        width: Math.min(parent.width - Style.space(24), Style.space(620))
+        height: Math.min(parent.height - Style.space(36), Style.space(630))
+        controller: root.controller
+        focus: true
+        Keys.onEscapePressed: root.controller.settingsOpen = false
+      }
+    }
+  }
+}

@@ -10,3 +10,25 @@ jobs:
         with:
           persist-credentials: false
       - run: node --test
+  qml:
+    runs-on: ubuntu-latest
+    container: archlinux:base
+    steps:
+      - run: pacman -Syu --noconfirm --needed git quickshell qt6-declarative ttf-jetbrains-mono-nerd
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: omacom/omarchy
+          ref: 470ba00c2fc246eaa5903863d9a81c48225687e1
+          path: .omarchy
+          persist-credentials: false
+      - name: Parse QML and render both languages with Omarchy 4.6.3
+        shell: bash
+        run: |
+          export OMARCHY_PATH="$PWD/.omarchy"
+          export XDG_RUNTIME_DIR="$(mktemp -d)"
+          for file in *.qml tests/*.qml; do /usr/lib/qt6/bin/qmlformat "$file" >/dev/null; done
+          bash tests/render.sh ru
+          bash tests/render.sh en

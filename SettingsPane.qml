@@ -1,0 +1,331 @@
+import QtQuick
+import QtQuick.Controls as Controls
+import Quickshell
+import qs.Commons
+import qs.Commons as Commons
+import qs.Ui
+import "." as Local
+import "Config.js" as Config
+
+BorderSurface {
+  id: pane
+  required property var controller
+  readonly property var prefs: controller.preferences
+  readonly property var opts: controller.options
+  property int tab: 0
+  property int sample: 0
+  property string confirmAction: ""
+  readonly property int pad: Style.space(18)
+  readonly property int gap: Style.space(7)
+  readonly property int rowHeight: Style.space(32)
+  readonly property color ink: Commons.Color.popups.text
+  readonly property color accent: Commons.Color.accent
+  color: Commons.Color.popups.background
+  radius: Style.cornerRadius
+  borderSpec: Border.surfaceSpec("popups", "border", Commons.Color.popups.border, 1)
+  function t(key) {
+    if (key === "capsLock") return "Caps Lock"
+    if (key === "numLock") return "Num Lock"
+    return controller.translations.t(key)
+  }
+  function set(key, value) { prefs.update(key, value); confirmAction = "" }
+  function confirm(action) {
+    if (confirmAction !== action) { confirmAction = action; cancel.restart(); return }
+    confirmAction = ""
+    if (action === "reset") prefs.apply({}, true)
+    if (action === "import") prefs.importConfig()
+  }
+  Timer { id: cancel; interval: 4000; onTriggered: pane.confirmAction = "" }
+  onTabChanged: { scroll.contentY = 0; confirmAction = "" }
+  function follow(item) {
+    if (!item.activeFocus || !item.parent) return
+    const y = item.mapToItem(scroll.contentItem, 0, 0).y
+    if (y < scroll.contentY) scroll.contentY = Math.max(0, y)
+    if (y + item.height > scroll.contentY + scroll.height)
+      scroll.contentY = Math.min(scroll.contentHeight - scroll.height, y + item.height)
+  }
+  MouseArea { anchors.fill: parent }
+  component Label: Text {
+    textFormat: Text.PlainText
+    font.family: Style.font.family
+    font.pixelSize: Style.font.body
+    color: pane.ink
+    elide: Text.ElideRight
+    verticalAlignment: Text.AlignVCenter
+  }
+  component Action: Button {
+    focusable: true
+    bordered: true
+    foreground: selected ? pane.accent : pane.ink
+    background: selected ? Util.alpha(pane.accent, 0.13) : "transparent"
+    height: pane.rowHeight
+    horizontalPadding: Style.space(7)
+    onActiveFocusChanged: if (activeFocus && parent && parent.parent && isInScroll) pane.follow(this)
+    property bool isInScroll: false
+  }
+  component Choice: Row {
+    id: choice
+    required property string option
+    required property var values
+    property var display: values
+    property var current: pane.opts[option]
+    property var update: value => pane.set(option, value)
+    width: parent.width
+    spacing: pane.gap
+    Label { width: Math.round(choice.width * 0.245); height: pane.rowHeight; text: pane.t(choice.option) }
+    Repeater {
+      model: choice.values
+      Action {
+        required property int index
+        required property var modelData
+        isInScroll: true
+        width: Math.floor((choice.width * 0.755 - 1) / choice.values.length - pane.gap)
+        text: String(choice.display[index])
+        selected: modelData === choice.current
+        fontSize: Style.font.bodySmall
+        horizontalPadding: Style.space(2)
+        onClicked: choice.update(modelData)
+      }
+    }
+  }
+  component Check: Toggle {
+    id: toggle
+    required property string option
+    width: parent.width
+    height: pane.rowHeight + Style.space(4)
+    titleSize: Style.font.body
+    label: pane.t(option)
+    checked: pane.opts[option]
+    foreground: pane.ink
+    onClicked: pane.set(option, !checked)
+    onActiveFocusChanged: pane.follow(toggle)
+  }
+  component Range: Row {
+    id: range
+    required property string option
+    required property int low
+    required property int high
+    property int stepSize: 1
+    property string suffix: ""
+    width: parent.width
+    spacing: pane.gap
+    Label { width: range.width * 0.34; height: pane.rowHeight; text: pane.t(range.option) }
+    PanelSlider {
+      id: slider
+      width: range.width * 0.46
+      height: pane.rowHeight
+      minimum: range.low
+      maximum: range.high
+      step: range.stepSize
+      integer: true
+      activeFocusOnTab: true
+      value: pane.opts[range.option]
+      fillColor: pane.accent
+      knobColor: activeFocus ? pane.ink : pane.accent
+      trackColor: Util.alpha(pane.ink, 0.17)
+      onActiveFocusChanged: pane.follow(slider)
+      function put(v) { pane.set(range.option, Math.max(minimum, Math.min(maximum, Math.round(v / step) * step))) }
+      onMoved: v => put(v)
+      onReleased: v => put(v)
+      Keys.onLeftPressed: put(value - step)
+      Keys.onRightPressed: put(value + step)
+    }
+    Label {
+      width: range.width * 0.2 - pane.gap * 2
+      height: pane.rowHeight
+      horizontalAlignment: Text.AlignRight
+      text: Commons.I18n.formatNumber(slider.value) + range.suffix
+    }
+  }
+  Column {
+    anchors.fill: parent
+    anchors.margins: pane.pad
+    spacing: pane.gap
+    Row {
+      id: heading
+      width: parent.width
+      spacing: pane.gap
+      Label {
+        text: "󰌌   Language OSD_nt"
+        font.bold: true
+        font.pixelSize: Style.font.title
+        width: heading.width - preview.width - close.width - 2 * pane.gap
+        height: pane.rowHeight
+      }
+      Action {
+        id: preview
+        text: pane.t("preview")
+        selected: true
+        onClicked: { pane.sample++; pane.controller.demo() }
+      }
+      Action { id: close; text: "󰅖"; width: height; onClicked: pane.controller.settingsOpen = false }
+    }
+    Rectangle {
+      id: stage
+      width: parent.width
+      height: Style.space(106)
+      radius: pane.radius
+      color: Util.mix(pane.color, pane.accent, 0.09)
+      clip: true
+      MouseArea { anchors.fill: parent; onClicked: pane.sample++ }
+      Local.LayoutIndicator {
+        id: sampleCard
+        LayoutMirroring.enabled: false
+        LayoutMirroring.childrenInherit: true
+        anchors.centerIn: parent
+        scale: Math.min(1, (parent.width - pane.pad) / Math.max(1,width), (parent.height - pane.gap) / Math.max(1,height))
+        options: pane.opts
+        caption: pane.t("layout")
+        labels: pane.controller.codes.length > 1 ? pane.controller.codes : ["EN", "RU"]
+        selection: pane.sample % labels.length
+        languageName: pane.controller.translations.t("lang." + labels[selection], labels[selection])
+        expanded: expand.running
+        sequence: pane.sample
+        dwell: pane.opts.displayDuration
+        Timer { id: expand; interval: 680 }
+        onSequenceChanged: if (sequence > 0) expand.restart()
+      }
+    }
+    Row {
+      id: tabs
+      width: parent.width
+      spacing: pane.gap
+      Repeater {
+        model: ["appearance", "position", "motion", "behavior"]
+        Action {
+          required property string modelData
+          required property int index
+          text: pane.t(modelData)
+          selected: pane.tab === index
+          width: (tabs.width - 3 * pane.gap) / 4
+          onClicked: pane.tab = index
+        }
+      }
+    }
+    Flickable {
+      id: scroll
+      width: parent.width
+      height: Math.max(1, parent.height - heading.height - tabs.height - stage.height - footer.height - feedback.height - 5 * pane.gap)
+      clip: true
+      boundsBehavior: Flickable.StopAtBounds
+      contentWidth: width
+      contentHeight: form.implicitHeight
+      Controls.ScrollBar.vertical: Controls.ScrollBar { policy: Controls.ScrollBar.AsNeeded }
+      Column {
+        id: form
+        width: scroll.width - Style.space(12)
+        spacing: pane.gap
+        Column {
+          visible: pane.tab === 0
+          width: parent.width
+          spacing: pane.gap
+          Choice {
+            option: "preset"
+            values: Object.keys(Config.presets)
+            display: ["Balanced", "Subtle", "Focus", "Original"]
+            update: v => pane.prefs.apply(Object.assign({}, pane.prefs.values, Config.presets[v]), false)
+          }
+          Choice { option: "style"; values: Config.styles; display: ["Dynamic", "Classic", "Minimal", "Typography", "Micro"] }
+          Choice { option: "material"; values: Config.materials; display: ["System", "Solid", "Glass", "Soft", "Accent"] }
+          Range { option: "size"; low: 75; high: 150; stepSize: 5; suffix: "%" }
+          Check { option: "showIcon" }
+          Check { option: "showLabel" }
+          Check { option: "showAllLayouts" }
+          Check { option: "followSystemCorners" }
+        }
+        Column {
+          visible: pane.tab === 1
+          width: parent.width
+          spacing: pane.gap
+          Grid {
+            columns: 3
+            anchors.horizontalCenter: parent.horizontalCenter
+            LayoutMirroring.enabled: false
+            LayoutMirroring.childrenInherit: true
+            spacing: Style.space(4)
+            Repeater {
+              model: Config.positions
+              Action {
+                required property string modelData
+                required property int index
+                isInScroll: true
+                width: Style.space(72)
+                selected: pane.opts.position === modelData
+                text: selected ? "●" : ["↖","↑","↗","←","·","→","↙","↓","↘"][index]
+                onClicked: { pane.set("position", modelData); pane.controller.preview() }
+              }
+            }
+          }
+          Range { option: "marginX"; low: 0; high: 96; suffix: " px" }
+          Range { option: "marginY"; low: 0; high: 96; suffix: " px" }
+          Check { option: "avoidOverlaps" }
+          Check { option: "activeMonitorOnly" }
+          Choice {
+            option: "monitor"
+            values: [""].concat(pane.controller.monitors)
+            display: [pane.t("auto")].concat(pane.controller.monitors)
+            update: v => { pane.set("monitor", v); pane.controller.preview() }
+          }
+        }
+        Column {
+          visible: pane.tab === 2
+          width: parent.width
+          spacing: pane.gap
+          Choice { option: "motion"; values: Config.choices.motion; display: ["Liquid", "Slide", "Roll", "Fade"]; update: v => { pane.set("motion", v); pane.sample++ } }
+          Range { option: "displayDuration"; low: 250; high: 10000; stepSize: 50; suffix: " ms" }
+          Range { option: "animationIn"; low: 0; high: 280; stepSize: 10; suffix: " ms" }
+          Range { option: "animationSwitch"; low: 0; high: 280; stepSize: 10; suffix: " ms" }
+          Range { option: "animationOut"; low: 0; high: 280; stepSize: 10; suffix: " ms" }
+          Check { option: "animationsEnabled" }
+          Check { option: "adaptiveTimer" }
+          Check { option: "adaptiveSpeed" }
+          Check { option: "progress" }
+        }
+        Column {
+          visible: pane.tab === 3
+          width: parent.width
+          spacing: pane.gap
+          Check { option: "smart" }
+          Choice { option: "fullscreen"; values: Config.choices.fullscreen; display: [pane.t("auto"), "Micro", pane.t("hide")] }
+          Choice { option: "games"; values: Config.choices.games; display: [pane.t("auto"), "Micro", pane.t("hide")] }
+          Check { option: "capsLock" }
+          Check { option: "numLock" }
+          Check { option: "showOnStartup" }
+          Action {
+            isInScroll: true
+            width: parent.width
+            text: pane.t("advanced") + "  ·  JSON"
+            onClicked: {
+              pane.controller.settingsOpen = false
+              Quickshell.execDetached(["omarchy-launch-editor", pane.prefs.path])
+            }
+          }
+        }
+      }
+    }
+    Label {
+      id: feedback
+      width: parent.width
+      height: Style.space(17)
+      font.pixelSize: Style.font.bodySmall
+      color: pane.prefs.problem ? Commons.Color.warning : pane.ink
+      text: pane.prefs.problem ? pane.t("error") + ": " + pane.prefs.problem
+        : pane.confirmAction ? pane.t("confirm") : pane.prefs.notice ? pane.t(pane.prefs.notice) : pane.t("autosave")
+    }
+    Row {
+      id: footer
+      width: parent.width
+      spacing: pane.gap
+      Repeater {
+        model: ["reset", "import", "export"]
+        Action {
+          required property string modelData
+          width: (footer.width - 2 * pane.gap) / 3
+          selected: pane.confirmAction === modelData
+          text: pane.t(modelData)
+          onClicked: if (modelData === "export") pane.prefs.exportConfig(); else pane.confirm(modelData)
+        }
+      }
+    }
+  }
+}

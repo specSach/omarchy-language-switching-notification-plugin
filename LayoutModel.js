@@ -25,11 +25,12 @@ function change(previous, devices, events) {
 
 // xkbcli prints a block for each layout/variant. Only the brief is needed;
 // descriptions are not stable identifiers and can contain commas.
-function briefs(text) {
-  const table = {}
+function catalog(text) {
+  const table = {}, descriptions = {}
   let layout = "", variant = ""
   for (const line of text.split("\n")) {
     if (line.startsWith("- ")) { layout = ""; variant = "" }
+    if (layout && line.startsWith("  description: ")) descriptions[layout + ":" + variant] = line.slice(15)
     const field = /^(?:- |  )(layout|variant|brief): '([a-zA-Z0-9_+-]*)'$/.exec(line)
     if (!field) continue
     if (field[1] === "layout") layout = field[2]
@@ -37,7 +38,22 @@ function briefs(text) {
     if (field[1] === "brief" && layout && field[2])
       table[layout + ":" + variant] = field[2].split("-")[0].toUpperCase().slice(0, 3)
   }
-  return table
+  return { table, descriptions }
+}
+
+function briefs(text) { return catalog(text).table }
+
+function keys(k) {
+  const variants = (k.variant || "").split(",")
+  return k.layout.split(",").map((layout, i) => layout + ":" + (variants[i] || ""))
+}
+
+// Never infer a group from the label alone: two variants may have the same
+// description. In that case the compositor snapshot remains authoritative.
+function eventIndex(k, description, descriptions) {
+  const names = keys(k).map(key => descriptions[key])
+  const index = names.indexOf(description)
+  return index >= 0 && names.lastIndexOf(description) === index ? index : -1
 }
 
 function labels(k, table) {
@@ -67,28 +83,4 @@ function inputLabel(state, table) {
   return String(state.label || state.language || state.name || current).trim().slice(0, 3)
 }
 
-function settings(text) {
-  let raw
-  try { raw = JSON.parse(text) } catch (_) {}
-  if (!raw || typeof raw !== "object") raw = {}
-  function number(key, fallback, min, max) {
-    return Number.isFinite(raw[key]) ? Math.max(min, Math.min(max, Math.round(raw[key]))) : fallback
-  }
-  return {
-    position: /^(top|bottom)-(left|right)$/.test(String(raw.position)) ? String(raw.position) : "bottom-right",
-    margin: number("margin", 20, 0, 96),
-    displayDuration: number("displayDuration", 1100, 250, 10000),
-    showIcon: raw.showIcon !== false,
-    showLabel: raw.showLabel !== false,
-    maxVisibleLayouts: raw.showAllLayouts === false ? 1 : number("maxVisibleLayouts", 4, 1, 4),
-    activeMonitorOnly: raw.activeMonitorOnly !== false,
-    showOnStartup: raw.showOnStartup === true,
-    followSystemCorners: raw.followSystemCorners !== false,
-    animationsEnabled: raw.animationsEnabled !== false,
-    animationIn: number("animationIn", 180, 0, 280),
-    animationOut: number("animationOut", 120, 0, 280),
-    animationSwitch: number("animationSwitch", 160, 0, 280)
-  }
-}
-
-if (typeof module !== "undefined") module.exports = { keyboards, choose, change, briefs, labels, inputLabel, settings }
+if (typeof module !== "undefined") module.exports = { keyboards, choose, change, catalog, briefs, keys, eventIndex, labels, inputLabel }
