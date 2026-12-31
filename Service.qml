@@ -124,7 +124,10 @@ Item {
   }
   function dismiss() { hide.stop(); collapse.stop(); showing = false }
   function preview() { reveal(null, true) }
-  function demo() { reveal(null, true, (selection + 1) % Math.max(1, codes.length)) }
+  function demo() {
+    const current = showing && rows.includes("layout") ? selection : index
+    reveal(null, true, (current + 1) % Math.max(1, codes.length))
+  }
   function previewLock(kind) {
     if (kind !== "caps" && kind !== "num") return
     const previous = showing && previewing && lockKind ? lockCard : null
@@ -167,7 +170,7 @@ Item {
         settings: root.settingsOpen, outputs: root.monitors, error: store.problem, deviceReads: root.reads,
         cacheHits: root.fastHits, caps: root.caps, num: root.num, sequence: root.sequence,
         lockKind: root.showing ? root.lockKind : "", combined: root.showing && root.rows.length > 1,
-        rows: root.showing ? root.rows : [], languageName: root.languageNames[root.selection] || "",
+        rows: root.showing ? root.rows : [], languageName: root.languageNames[root.index] || "",
         previewing: root.showing && root.previewing })
     }
   }
