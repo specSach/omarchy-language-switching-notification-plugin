@@ -113,7 +113,7 @@ test("the keyboard only displaces an indicator on its own edge", () => {
   assert.equal(config.clearance(keyboard,{y:600},"top",1920,1080),0)
 })
 
-test("every Omarchy locale covers the settings, switches and core language names", () => {
+test("all locales cover shared strings; Russian and English cover every panel action", () => {
   const directory = path.resolve(__dirname, "../i18n")
   const files = fs.readdirSync(directory).filter(name => name.endsWith(".json"))
   const registry = "/usr/share/omarchy/default/i18n/locales.json"
@@ -124,6 +124,18 @@ test("every Omarchy locale covers the settings, switches and core language names
   for (const name of files) {
     const data = JSON.parse(fs.readFileSync(path.join(directory, name)))
     assert.ok(typeof data.layout === "string" && data.layout.trim(), name)
-    for (const key of [...keys, "lang.EN", "lang.RU"]) assert.ok(data[key]?.trim(), name + key)
+    for (const key of [...keys, "lang.EN", "lang.RU"]) {
+      if (key.startsWith("panel.") && !["ru.json", "en.json"].includes(name)) continue
+      assert.ok(data[key]?.trim(), name + key)
+    }
+  }
+})
+
+test("preset matching compares just the values each preset applies", () => {
+  const config = require("../Config.js")
+  for (const [name, values] of Object.entries(config.presets)) {
+    const active = config.resolve({...values, size: 125, settingsLanguage: "en"}, "")
+    assert.equal(config.matchingPreset(active), name)
+    assert.equal(config.matchingPreset({...active, displayDuration: 1255}), "")
   }
 })

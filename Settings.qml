@@ -20,14 +20,24 @@ Item {
     Rectangle {
       anchors.fill: parent
       color: Util.alpha(Commons.Color.background, 0.47)
-      MouseArea { anchors.fill: parent; onClicked: root.controller.settingsOpen = false }
+      MouseArea { anchors.fill: parent; onClicked: pane.dismiss() }
       Local.SettingsPane {
+        id: pane
         anchors.centerIn: parent
-        width: Math.min(parent.width - Style.space(24), Style.space(620))
-        height: Math.min(parent.height - Style.space(36), Style.space(672))
+        width: Math.min(parent.width - Style.space(24), Style.space(792))
+        height: Math.min(parent.height - Style.space(36), Style.space(600))
         controller: root.controller
         focus: true
-        Keys.onEscapePressed: root.controller.settingsOpen = false
+        onCloseRequested: fadeOut.start()
+        NumberAnimation on opacity {
+          from: 0; to: 1; duration: Style.duration(180); easing.type: Easing.OutCubic
+        }
+        NumberAnimation {
+          id: fadeOut
+          target: pane; property: "opacity"; to: 0
+          duration: Style.duration(120); easing.type: Easing.OutCubic
+          onFinished: root.controller.settingsOpen = false
+        }
       }
     }
   }

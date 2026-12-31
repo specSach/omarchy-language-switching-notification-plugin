@@ -12,6 +12,7 @@ Item {
   property string problem: ""
   property bool invalidFile: false
   property bool editing: false
+  readonly property bool saving: save.running || editing
   property string notice: ""
 
   function read() {
@@ -47,11 +48,20 @@ Item {
     write()
   }
   function write() {
+    // FileView skips identical writes without emitting saved(). Compare with
+    // the file on disk, including edits made outside this process.
+    const text = JSON.stringify(values, null, 2) + "\n"
+    writer.reload()
+    if (writer.text() === text) { editing = false; return }
     editing = true
-    writer.setText(JSON.stringify(values, null, 2) + "\n")
+    writer.setText(text)
   }
   function exportConfig() {
-    exporter.setText(JSON.stringify(values, null, 2) + "\n")
+    notice = ""
+    const text = JSON.stringify(values, null, 2) + "\n"
+    exporter.reload()
+    if (exporter.text() === text) { notice = "exported"; return }
+    exporter.setText(text)
   }
   function importConfig() {
     importer.reload()
@@ -70,6 +80,7 @@ Item {
   FileView {
     id: writer
     path: store.path
+    blockAllReads: true
     preload: false
     atomicWrites: true
     printErrors: false
@@ -79,6 +90,7 @@ Item {
   FileView {
     id: exporter
     path: store.backup
+    blockAllReads: true
     preload: false
     atomicWrites: true
     printErrors: false

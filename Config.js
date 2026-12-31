@@ -80,6 +80,10 @@ function resolve(raw, output) {
   if (!o.showAllLayouts) o.maxVisibleLayouts = 1
   return o
 }
+function matchingPreset(options) {
+  return Object.keys(presets).find(name =>
+    Object.entries(presets[name]).every(([key, value]) => options[key] === value)) || ""
+}
 function profile(o, app, fullscreen) {
   const id = String(app || "").toLowerCase()
   if (has(o.profiles, id)) return o.profiles[id]
@@ -117,4 +121,4 @@ function clearance(layers, monitor, position, width, height) {
   }
   return gap
 }
-if (typeof module !== "undefined") module.exports = { parse, validate, resolve, profile, timing, clearance, presets }
+if (typeof module !== "undefined") module.exports = { parse, validate, resolve, profile, timing, clearance, presets, matchingPreset }

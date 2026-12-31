@@ -46,13 +46,30 @@ omarchy-shell osd.language_nt settings
 
 With the optional [menu entry](#integration), use **Setup → Keyboard → Language OSD_nt**.
 
-<img src="docs/settings-en.png" width="640" alt="Settings with an interactive sample and style controls">
+<img src="docs/settings-en.png" width="810" alt="Settings with sidebar navigation, a pinned preview and appearance controls">
 
 **RU / EN** next to **Preview** (Просмотр) changes only the settings panel. Select **EN** on any tab to switch the panel from the default Russian to English. The choice is saved automatically. Use `Tab` to focus the switch and `←` / `→` to change the language. The OSD and its preview keep their own language.
 
-Click the sample to cycle through example layouts. **Preview** also displays a demo on the selected screen. Neither changes your input. Changes save automatically. Use `Tab` / `Shift+Tab` to navigate, `Enter` or `Space` to select, arrow keys to adjust sliders and `Esc` or an outside click to close.
+Choose **Layout**, **Caps** or **Num** below the sample. Click again to cycle through layouts or toggle a simulated lock. Click Layout followed by Caps to see a combined notification. **Preview** also displays a demo on the selected screen. These actions never change your actual input or lock keys.
+
+The preview stays in view as you scroll. Changes save automatically. Click the status at the bottom of the sidebar for details. On narrow screens the sidebar collapses to icons with tooltips.
+
+| Inside the panel | Action |
+|---|---|
+| `Ctrl+1` … `Ctrl+5` | Appearance, Position, Motion, Indicators, Behavior |
+| `Ctrl+P` | Preview on the desktop |
+| `Tab` / `Shift+Tab` | Next / previous control |
+| `↑` / `↓`, `Enter` or `Space` | Navigate sections and lists, select an option |
+| `←` / `→` | Adjust a slider or change the panel language |
+| `Esc` | Cancel editing, dismiss a list or dialog, or close the panel |
 
 ### Appearance
+
+Open **Style** and hover over the thumbnails or use the arrow keys to preview a style before applying it. Press `Enter` to commit or `Esc` to cancel. The preset reads **Custom** if your settings no longer match any preset.
+
+![Previewing a style before saving it](docs/picker-en.gif)
+
+The panel hides irrelevant controls without clearing their values. For example, the caption toggle is only visible in Classic. Find system corners under **Advanced**.
 
 | Style | Behavior |
 |---|---|
@@ -72,13 +89,15 @@ Presets change a set of appearance and timing options. **Balanced** pairs Dynami
 
 ### Position
 
-Pick a point on the nine-position grid. Corners use both margins, side centers use the margin for their edge, and the center stays centered. Margins are measured before shell scaling.
+Use the mouse or arrow keys to pick one of nine positions on the [monitor diagram](docs/position-en.png). Corners use both margins, side centers use the margin for their edge, and the center stays centered. Margins are measured before shell scaling.
 
 With **Only one monitor** enabled, Auto follows the focused screen at the time of the event. Choose a specific connector to pin the card. Disconnecting it falls back to the focused output. Disable the toggle to show on every monitor.
 
 The bar's reserved space is respected. Overlap avoidance adds room for the dock using Omarchy's sizing rules, recognized edge keyboards and the stock bottom-center OSD. Unrecognized third-party overlays may need manual margins.
 
 ### Motion
+
+Click the number next to a slider, type an exact value and press `Enter`. Expand **Transition times** to adjust enter, switch and exit timings. **Additional effects** contains row motion, crossfading language names and the countdown line.
 
 ![Transitions between Caps Lock, layout and Num Lock](docs/motion-en.gif)
 
@@ -106,7 +125,7 @@ Caps Lock uses ⇪ and the theme's warning color, Num Lock uses `123` and the ac
 - In [Indicators](docs/indicators-en.png), enable either notification independently, choose separate colors and adjust display time from 250 ms to 10 seconds. The default is 1.2 seconds.
 - Press both keys in quick succession on the same keyboard to see two rows. The last changed key appears in bold. Turn off **Combine notifications** to show only the latest change.
 - Optionally show active lock icons on layout changes. This is off by default.
-- The **Caps Lock** and **Num Lock** preview buttons work even with notifications disabled. Click again before the card disappears to preview the opposite state. Previews never change keyboard state.
+- The **▷** buttons next to Caps Lock and Num Lock work even with notifications disabled. Click again before the card disappears to preview the opposite state. Previews never change keyboard state.
 
 <a id="integration"></a>
 ## Optional integration
@@ -137,7 +156,7 @@ Run `hyprctl reload` followed by `hyprctl configerrors`. The latter should be em
 <a id="config"></a>
 ## Configuration
 
-The settings panel creates `~/.config/omarchy/osd.language_nt.json` on first edit. To edit it manually, use **Behavior → Advanced · JSON**. Only include the keys you want to change. Use JSON without comments or trailing commas.
+The settings panel creates `~/.config/omarchy/osd.language_nt.json` on first edit. To edit it manually, use **⋯ → Open JSON**. Only include the keys you want to change. Use JSON without comments or trailing commas.
 
 Example: custom labels and colors, Minimal for VS Code, no card in OBS, and a larger top-right card on the external monitor:
 
@@ -199,7 +218,7 @@ For a single code with a fixed 700 ms timeout:
 
 </details>
 
-**Export** overwrites `~/.config/omarchy/osd.language_nt.export.json` with the current settings. **Import** validates that file and replaces the current settings. **Reset** restores defaults. To confirm Import or Reset, press the same button twice within four seconds. Invalid edits leave the last valid settings in memory. Fix the reported field or reset the configuration.
+In the **⋯** menu, **Export settings** overwrites `~/.config/omarchy/osd.language_nt.export.json` with the current settings. **Import settings** validates that file and replaces the current settings. **Reset settings** restores defaults. Both import and reset open a confirmation dialog with Cancel selected by default. Invalid edits leave the last valid settings in memory. Fix the reported field or reset the configuration.
 
 <a id="ipc"></a>
 ## IPC and troubleshooting

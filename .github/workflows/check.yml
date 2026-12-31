@@ -29,6 +29,6 @@ jobs:
         run: |
           export OMARCHY_PATH="$PWD/.omarchy"
           export XDG_RUNTIME_DIR="$(mktemp -d)"
-          for file in *.qml tests/*.qml; do /usr/lib/qt6/bin/qmlformat "$file" >/dev/null; done
+          for file in *.qml settings/*.qml tests/*.qml; do /usr/lib/qt6/bin/qmlformat "$file" >/dev/null; done
           bash tests/render.sh ru
           bash tests/render.sh en

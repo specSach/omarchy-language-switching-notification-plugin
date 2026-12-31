@@ -38,20 +38,22 @@ ShellRoot {
   WatchedFile { id: dark; path: Quickshell.env("OMARCHY_PATH") + "/themes/catppuccin/colors.toml" }
   WatchedFile { id: light; path: Quickshell.env("OMARCHY_PATH") + "/themes/catppuccin-latte/colors.toml" }
   FloatingWindow {
-    implicitWidth: 700
-    implicitHeight: 700
+    implicitWidth: 840
+    implicitHeight: 648
     Rectangle {
       id: scene
+      readonly property string lightColors: light.text
       anchors.fill: parent
       color: Util.mix(Commons.Color.background, Commons.Color.accent, 0.1)
       Plugin.SettingsPane {
         id: pane
         visible: root.frame < 4 || root.frame === 33 || root.frame > 100
-        width: 620
-        height: 672
+        width: 792
+        height: 600
         anchors.centerIn: parent
         controller: root
       }
+      Interactions { id: interactions; panel: pane }
       Rectangle {
         id: gallery
         visible: !pane.visible && root.frame < 33
@@ -163,14 +165,14 @@ ShellRoot {
       : root.frame < 5 || (root.frame >= 32 && root.frame <= 36) || root.frame > 100 ? 320 : 24
     onTriggered: {
       const target = pane.visible ? scene : locks.visible ? locks : motion.visible ? motion : gallery
-      if (strings.language !== Quickshell.env("NT_EXPECTED")) console.error("Bad locale", strings.language)
-      if (pane.visible) {
+      if (root.frame <= 102 && strings.language !== Quickshell.env("NT_EXPECTED")) console.error("Bad locale", strings.language)
+      if (pane.visible && root.frame <= 102) {
         const english = (Quickshell.env("NT_EXPECTED") === "en") !== (root.frame > 100)
         if (!root.findText(pane, english ? "Preview" : "Просмотр") ||
             pane.t("uiLanguage") !== (english ? "Indicator language" : "Язык индикатора"))
           console.error("Bad locale: settings", root.frame)
         if ((root.frame === 33 || root.frame === 101) &&
-            (pane.tab !== 4 || !root.findText(pane, strings.t("on")) || !root.findText(pane, strings.t("off"))))
+            (pane.tab !== 3 || !root.findText(pane, strings.t("on")) || !root.findText(pane, strings.t("off"))))
           console.error("Bad locale: lock preview", root.frame)
       }
       if (motion.visible) {
@@ -186,16 +188,20 @@ ShellRoot {
       target.grabToImage(image => {
         const path = root.out + "/" + String(root.frame).padStart(2, "0") + ".png"
         if (!image.saveToFile(path)) console.error("Could not save frame", path)
-        if (++root.frame === 103) { console.log("NT_RENDER_OK"); Qt.quit(); return }
+        if ([103,104,108,113].includes(root.frame)) interactions.capture(path)
+        ++root.frame
+        if (root.frame >= 103 && interactions.step(root.frame - 103)) {
+          console.log("NT_RENDER_OK"); Qt.quit(); return
+        }
         if (root.frame === 101) {
           const button = root.findText(pane, root.options.settingsLanguage === "ru" ? "EN" : "RU")
           if (!button || !button.clicked) { console.error("Bad locale: missing switch"); Qt.quit(); return }
           button.clicked()
         }
         if (root.frame === 102) pane.tab = 0
-        if (root.frame < 4) pane.tab = root.frame
+        if (root.frame < 4) pane.tab = root.frame === 3 ? 4 : root.frame
         if (root.frame === 32) Commons.Color.loadColors(light.text)
-        if (root.frame === 33) { Commons.Color.loadColors(dark.text); pane.tab = 4 }
+        if (root.frame === 33) { Commons.Color.loadColors(dark.text); pane.tab = 3 }
         if (root.frame === 35) { Style.reduceMotion = true; Commons.Color.loadColors(light.text) }
         if (root.frame === 36) { Style.reduceMotion = false; Commons.Color.loadColors(dark.text) }
         tick.restart()
