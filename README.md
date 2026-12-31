@@ -1,72 +1,216 @@
 # Language OSD_nt
 
-[Русский](README.ru.md) · [Settings](#settings) · [Releases](https://github.com/specSach/omarchy-language-switching-notification-plugin/releases)
+**Русский** · [English](README.en.md) · [Установка](#install) · [Настройки](#settings) · [Примеры JSON](#config) · [IPC](#ipc) · [Изменения](CHANGELOG.md)
 
-I switch between English and Russian throughout the day. I wanted to see which layout I landed on without looking up at the bar or filling my notification history. This plugin shows a small, click-through indicator in the bottom-right corner of the focused monitor.
+[![Релиз](https://img.shields.io/github/v/release/specSach/omarchy-language-switching-notification-plugin?label=release)](https://github.com/specSach/omarchy-language-switching-notification-plugin/releases)
+[![Проверки](https://github.com/specSach/omarchy-language-switching-notification-plugin/actions/workflows/check.yml/badge.svg)](https://github.com/specSach/omarchy-language-switching-notification-plugin/actions/workflows/check.yml)
+![Omarchy 4.6.3](https://img.shields.io/badge/Omarchy-4.6.3-89b4fa)
+![50 языков](https://img.shields.io/badge/языков-50-a6e3a1)
 
-![The active key slides between EN and RU. Catppuccin with an English interface on the left, Catppuccin Latte with a Russian interface on the right.](docs/preview.gif)
+Я часто переключаюсь между русским и английским. Хотелось видеть результат прямо во время набора, не отвлекаясь на верхнюю панель. Поэтому я сделал для Omarchy Shell небольшой индикатор раскладки: он появляется справа снизу, пропускает клики и исчезает сам.
 
-## Install
+![Пять вариантов индикатора при переключении с английского на русский и обратно](docs/styles-ru.gif)
 
-Tested on **Omarchy 4.6.3** with Omarchy Shell, Hyprland and Quickshell. Use your existing keyboard shortcut or click the layout widget in the bar.
+На анимации показаны пять стилей для сравнения. На рабочем столе появляется одна карточка. При быстром переключении она обновляется на месте, не забирает фокус и не оставляет записей в истории уведомлений.
+
+<a id="install"></a>
+## Установка и обновление
+
+Нужна Omarchy с поддержкой плагинов Quickshell. Если клавиатура ещё не настроена, выбери раскладки в **Setup → Keyboard → Keyboard Inputs**. Плагин показывает фактическую раскладку, а сочетание для её переключения остаётся твоим.
 
 ```sh
 omarchy plugin add https://github.com/specSach/omarchy-language-switching-notification-plugin.git --enable
 ```
 
-Preview the current layout without switching:
+Для проверки выполни `omarchy-shell osd.language_nt preview` или переключи язык. С одной раскладкой автоматический показ происходит только при смене метода ввода или состояния подключённых клавиш-индикаторов.
+
+**Если уже установлена версия 1.0.0**, обнови её вместо повторной установки:
 
 ```sh
-omarchy-shell osd.language_nt preview
+omarchy plugin update osd.language_nt
+omarchy restart shell
 ```
 
-## How it works
+При обновлении Quickshell может сохранить прежний сервис в памяти. Однократный перезапуск оболочки загружает новый код. Старые параметры JSON поддерживаются. Для привычного вида версии 1.0 выбери пресет **Original**.
 
-- **One card.** Switching again moves the highlight and restarts the 1.1-second timer. The overlay never takes keyboard focus or intercepts mouse clicks.
-- **Your theme.** The card uses Omarchy's popup colors, border, font, corner radius and scaling. It respects the system animation toggle.
-- **Your display language.** Changing **Setup → Region → Language** updates the caption live. The 50 included translations are independent of your keyboard layouts. For example, `Layout` becomes `Раскладка`, while `EN` and `RU` stay in keyboard order.
-- **Multiple keyboards.** The service listens for Hyprland's `activelayout` events, coalesces device updates and ignores Fcitx's virtual keyboard. It also reads Omarchy's input-method state for composition engines.
-- **No polling loop.** It runs inside Omarchy Shell. `xkbcli` supplies the short names once at startup; `hyprctl` reads device state on startup and relevant events. A single XKB layout stays quiet unless you switch input methods.
+| Управление | Команда |
+|---|---|
+| Выключить | `omarchy plugin disable osd.language_nt` |
+| Включить | `omarchy plugin enable osd.language_nt` |
+| Проверить установку | `omarchy plugin list` |
+| Удалить | `omarchy plugin remove osd.language_nt` |
 
-## Settings
+<a id="settings"></a>
+## Панель настроек
 
-Defaults work without a configuration file. To customize them, create `~/.config/omarchy/osd.language_nt.json` outside the plugin directory. Use just the keys you want to change. For example, to show only the layout buttons for 900 ms:
+```sh
+omarchy-shell osd.language_nt settings
+```
+
+После подключения [пункта меню](#integration) панель также открывается через **Setup → Keyboard → Language OSD_nt**.
+
+<img src="docs/settings-ru.png" width="640" alt="Панель настроек с демонстрацией карточки и выбором стиля">
+
+Нажми на образец, чтобы сменить демонстрационную раскладку. **Просмотр** дополнительно показывает карточку на выбранном мониторе. Эти действия не меняют ввод. Изменения сохраняются автоматически. Управление клавиатурой: `Tab` / `Shift+Tab` — переход, `Enter` или `Space` — выбор, `←` / `→` — ползунок, `Esc` — закрытие. Можно закрыть панель кликом снаружи.
+
+### Вид
+
+| Стиль | Что увидишь |
+|---|---|
+| **Dynamic** | По умолчанию видны значок и активный код. Повтори переключение быстрее чем за 520 мс — капсула раскроется и покажет соседние раскладки. Перед исчезновением она свернётся. |
+| **Classic** | Значок, локализованная подпись и ряд кодов со скользящим выделением. |
+| **Minimal** | Значок и ряд кодов без подписи. |
+| **Typography** | Крупный код и полное название языка на языке интерфейса. |
+| **Micro** | Только код. Удобно для игр и видео. |
+
+**Пресеты** меняют сразу несколько параметров: `Balanced` — Dynamic и Liquid, `Subtle` — Minimal и Slide, `Focus` — Micro и Roll, `Original` — Classic и Slide. Положение, профили приложений и пользовательские коды сохраняются.
+
+**Поверхности:** `System` использует оформление всплывающих панелей Omarchy, `Solid` делает фон непрозрачным, `Glass` — полупрозрачным, `Soft` добавляет оттенок акцента, `Accent` заливает фон акцентным цветом. Размытие Glass зависит от системных правил Hyprland. Шрифт, цвета, обводка, скругления и масштаб следуют теме.
+
+**Язык интерфейса** выбирается в **Setup → Region → Language**. Подпись, панель и названия языков обновляются без перезапуска. В комплекте 50 локалей. Коды остаются в порядке XKB: смена интерфейса с английского на русский превратит `Layout` в `Раскладка`, но не поменяет местами `EN` и `RU`.
+
+![Classic в тёмной и светлой темах](docs/preview.gif)
+
+### Положение
+
+Выбери точку на сетке 3 × 3. Для углов работают оба отступа, для середины стороны — отступ от этой стороны. Центральная точка остаётся в центре. Отступы измеряются до масштабирования Omarchy.
+
+**Только один монитор** и `Auto` показывают карточку на экране с фокусом в момент события. Можно выбрать конкретный выход, например `DP-1`. При отключении этого выхода используется активный экран. Выключи ограничение одного монитора для показа на всех экранах.
+
+Индикатор учитывает зарезервированную область панели. Опция «Учитывать другие панели» добавляет отступ под Dock по метрикам Omarchy, распознанные экранные клавиатуры у края и штатный OSD внизу по центру. Сторонние слои с неизвестными именами могут потребовать ручного отступа.
+
+### Анимация
+
+- **Liquid** — передний край подсветки опережает задний. **Slide** перемещает выделение без растяжения.
+- **Roll** оставляет один код и прокручивает буквы по вертикали. **Fade** меняет значение через прозрачность без сдвига карточки.
+- **Адаптивное время** при базовых 900 мс: 650 мс для одиночного Micro (округлённо), 900 мс для остальных, 1100 мс при повторе и 1400 мс после третьего переключения подряд. Выключи опцию для фиксированного времени.
+- **Адаптивная скорость** сокращает движение на повторных переключениях. С пятого подряд новое значение отображается сразу. Системное отключение анимаций имеет приоритет. Полоска времени по умолчанию выключена.
+
+### Поведение
+
+Включи «Умные профили приложений», чтобы автоматически использовать Minimal в поддерживаемых терминалах и редакторах, Dynamic в Telegram и ряде браузеров, Micro в играх и полноэкранных окнах. Полноэкранные презентации Impress скрывают индикатор. Определение игр и приложений основано на идентификаторе окна и не охватывает все программы.
+
+Для игр и полного экрана можно отдельно выбрать `Auto`, `Micro` или «Скрыть». Приоритет: точное правило `profiles` → правило для игры → правило полного экрана → автоматический выбор → основной стиль. Узнать идентификатор текущего окна: `hyprctl -j activewindow | jq -r '.class'`.
+
+<a id="integration"></a>
+## Интеграция с Omarchy
+
+Эти два дополнения устанавливаются отдельно. Основной индикатор работает без них.
+
+**Пункт меню.** Добавь запись внутрь объекта в `~/.config/omarchy/extensions/omarchy-menu.jsonc`. Если уже есть записи, раздели их запятой.
 
 ```json
 {
-  "showIcon": false,
-  "showLabel": false,
-  "displayDuration": 900
+  "setup.keyboard.language_nt": {
+    "icon": "󰌌",
+    "label": "Language OSD_nt",
+    "action": "omarchy-shell osd.language_nt settings"
+  }
 }
 ```
 
-| Key | Default | Meaning |
-|---|---|---|
-| `position` | `"bottom-right"` | `bottom-right`, `bottom-left`, `top-right`, `top-left` |
-| `margin` | `20` | Edge spacing before shell scaling, 0–96 |
-| `displayDuration` | `1100` | Milliseconds before fade-out, 250–10000 |
-| `showIcon` / `showLabel` | `true` | Keyboard icon / localized caption |
-| `showAllLayouts` | `true` | Set to `false` for the active code only |
-| `maxVisibleLayouts` | `4` | Above this limit (1–4), show only the active code |
-| `activeMonitorOnly` | `true` | Set to `false` to show on every monitor |
-| `showOnStartup` | `false` | Show the initial reading for multiple layouts |
-| `followSystemCorners` | `true` | Set to `false` for a fixed base radius of 10 |
-| `animationsEnabled` | `true` | Local motion toggle; system preference takes priority |
-| `animationIn` / `animationOut` / `animationSwitch` | `180` / `120` / `160` | Motion durations in milliseconds, 0–280 |
+**Caps Lock и Num Lock.** Для Omarchy с Lua-конфигурацией добавь в `~/.config/hypr/bindings.lua` по одной строке для каждой нужной клавиши:
 
-## Manage
-
-```sh
-omarchy plugin disable osd.language_nt
-omarchy plugin enable osd.language_nt
-omarchy plugin update osd.language_nt
-omarchy plugin remove osd.language_nt
+```lua
+hl.bind("Caps_Lock", hl.dsp.event("osd.language_nt:caps"), { non_consuming = true, ignore_mods = true })
+hl.bind("Num_Lock", hl.dsp.event("osd.language_nt:num"), { non_consuming = true, ignore_mods = true })
 ```
 
-If the indicator doesn't appear, run `omarchy-shell osd.language_nt status` to check the caption, layout codes and selected index (starts at 0). If the target is missing, check `omarchy plugin list` and enable the plugin. After updating, disable and re-enable it if the shell still has an older instance loaded.
+Выполни `hyprctl reload`, затем `hyprctl configerrors`. В исправной конфигурации вторая команда ничего не выведет. Привязки пропускают нажатия и отправляют плагину сигнал о необходимости проверить состояние. При включённом Caps Lock рядом с раскладкой появится дополнительный значок. Оба уведомления отключаются отдельно на вкладке «Поведение».
 
-## Development
+При удалении плагина убери добавленные строки из личных настроек, если они больше не нужны.
 
-From the repository root, run `node --test` for device selection, XKB names, Fcitx, settings and translations. Run `omarchy plugin validate .` to check the manifest on Omarchy. Node is only needed for tests.
+<a id="config"></a>
+## Конфигурация и примеры
 
-Found a problem? [Open an issue](https://github.com/specSach/omarchy-language-switching-notification-plugin/issues/new) with your Omarchy version, layout order, switch method and expected result.
+Панель создаёт `~/.config/omarchy/osd.language_nt.json` при первом изменении. Его можно редактировать вручную через **Поведение → Дополнительно · JSON**. Указывай только нужные поля. Формат — JSON без комментариев и завершающих запятых.
+
+Например, я хочу видеть `ENG` и `РУС` с разными акцентами, использовать Minimal в редакторе и отключить индикатор в OBS. На внешнем мониторе мне удобнее расположить его сверху:
+
+```json
+{
+  "style": "dynamic",
+  "motion": "liquid",
+  "smart": true,
+  "aliases": { "EN": "ENG", "RU": "РУС" },
+  "colors": { "EN": "#89b4fa", "RU": "#a6e3a1" },
+  "profiles": { "code": "minimal", "com.obsproject.studio": "hide" },
+  "screens": { "DP-1": { "position": "top-right", "marginY": 32, "size": 115 } }
+}
+```
+
+Для компактной карточки с одним кодом на 700 мс:
+
+```json
+{ "style": "micro", "displayDuration": 700, "adaptiveTimer": false }
+```
+
+<details>
+<summary><b>Все параметры, диапазоны и значения по умолчанию</b></summary>
+
+| Поле | По умолчанию | Значения |
+|---|---|---|
+| `style` | `dynamic` | `dynamic`, `classic`, `minimal`, `typography`, `micro` |
+| `material` | `system` | `system`, `solid`, `glass`, `soft`, `accent` |
+| `size` | `100` | 75–150 % |
+| `position` | `bottom-right` | `top-left`, `top`, `top-right`, `left`, `center`, `right`, `bottom-left`, `bottom`, `bottom-right` |
+| `margin` | `20` | Общий отступ, 0–96 |
+| `marginX`, `marginY` | `margin` | Отдельный отступ по оси, 0–96 |
+| `activeMonitorOnly` | `true` | Один выход или все |
+| `monitor` | `""` | Имя выхода из `hyprctl monitors`, пустая строка — авто |
+| `avoidOverlaps` | `true` | Дополнительные отступы для известных слоёв |
+| `showIcon`, `showLabel` | `true` | Значок и подпись Classic |
+| `showAllLayouts` | `true` | При `false` виден один код |
+| `maxVisibleLayouts` | `4` | 1–4; сверх лимита остаётся только активный код |
+| `followSystemCorners` | `true` | При `false` базовый радиус 10 |
+| `motion` | `liquid` | `liquid`, `slide`, `roll`, `fade` |
+| `displayDuration` | `900` | 250–10000 мс до начала исчезновения |
+| `animationIn`, `animationSwitch`, `animationOut` | `170`, `190`, `110` | 0–280 мс |
+| `animationsEnabled`, `adaptiveSpeed`, `adaptiveTimer` | `true` | Движение, адаптация скорости и таймера |
+| `progress` | `false` | Полоска обратного отсчёта |
+| `smart`, `showOnStartup` | `false` | Автопрофили и показ при запуске с несколькими раскладками |
+| `fullscreen`, `games` | `inherit` | `inherit` (Auto), `micro`, `hide` |
+| `capsLock`, `numLock` | `true` | Для уведомлений нужны привязки выше |
+| `aliases` | `{}` | Исходный код → 1–5 символов без пробелов и угловых скобок |
+| `colors` | `{}` | Исходный код → `#RRGGBB` |
+| `profiles` | `{}` | Идентификатор приложения без учёта регистра → стиль или `hide` |
+| `screens` | `{}` | Имя выхода → локальные параметры внешнего вида и положения |
+
+</details>
+
+**Экспорт** сохраняет текущие параметры в `~/.config/omarchy/osd.language_nt.export.json`. Повторный экспорт заменит предыдущую копию. **Импорт** читает этот файл, проверяет его и заменяет настройки. **Сбросить** возвращает стандартные значения. Для импорта и сброса нажми кнопку дважды в течение четырёх секунд. При ошибке JSON исправь указанное поле или выполни сброс. До исправления плагин сохраняет последнюю корректную конфигурацию в памяти.
+
+<a id="ipc"></a>
+## Команды IPC и диагностика
+
+```sh
+omarchy-shell osd.language_nt settings          # открыть настройки
+omarchy-shell osd.language_nt preview           # показать текущую раскладку
+omarchy-shell osd.language_nt demo              # демонстрация следующего кода
+omarchy-shell osd.language_nt close             # закрыть панель и индикатор
+omarchy-shell osd.language_nt preset balanced   # balanced | original | focus | subtle
+omarchy-shell osd.language_nt exportConfig      # экспорт
+omarchy-shell osd.language_nt importConfig      # импорт без кнопки подтверждения
+omarchy-shell osd.language_nt refresh           # перечитать клавиатуры
+omarchy-shell osd.language_nt status | jq       # диагностика
+```
+
+`selected` — индекс с нуля, `labels` — исходные коды до подстановки псевдонимов. `cacheHits` считает распознанные события, `deviceReads` — запросы устройств, `sequence` — запуски показа, `error` — ошибку настроек. Счётчики относятся только к этому сервису.
+
+- **`Target not found`** — проверь `omarchy plugin list`, включи плагин. Если `status` возвращает старый набор полей после обновления, перезапусти оболочку.
+- **Превью работает, при наборе карточки нет** — проверь раскладки, `profiles`, режим игры и полного экрана. Для нестандартной клавиатуры попробуй `refresh`.
+- **Вместо EN и RU виден один код** — проверь стиль, `motion`, `showAllLayouts` и лимит раскладок. В Dynamic это штатное поведение при одиночном переключении.
+
+## Совместимость и разработка
+
+| Среда | Статус |
+|---|---|
+| Omarchy 4.6.3, Hyprland 0.57.2, Quickshell 0.3.2, масштаб 125% | Проверено локально |
+| Другие версии Omarchy Shell | Нужны совместимые `qs.Commons`, `qs.Ui` и API плагинов |
+| Старые конфигурации только с Waybar | Не поддерживаются |
+
+Сервис работает внутри `omarchy-shell`, без отдельного демона. `xkbcli` загружает названия XKB при старте. Обычная смена раскладки обрабатывается по `activelayout` из кэша. При изменении устройств, неоднозначных событиях и переключении блокировок состояние сверяется с `hyprctl`. Для методов ввода используется `InputMethodState` Omarchy. Постоянного опроса нет.
+
+Из корня репозитория: `node --test`, `omarchy plugin validate .`, `bash tests/render.sh ru` и `bash tests/render.sh en`. Укажи каталог вторым аргументом для сохранения кадров. Node нужен только для тестов.
+
+[Сообщить об ошибке или предложить идею](https://github.com/specSach/omarchy-language-switching-notification-plugin/issues/new/choose) · [Релизы](https://github.com/specSach/omarchy-language-switching-notification-plugin/releases)

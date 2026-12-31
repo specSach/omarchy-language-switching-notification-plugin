@@ -42,7 +42,7 @@ PanelWindow {
     motion.start()
   }
   property bool ready: false
-  Component.onCompleted: { ready = true; animate() }
+  Component.onCompleted: { ready = true; if (opened) animate() }
   onOpenedChanged: if (ready) animate()
   NumberAnimation { id: motion; target: panel; property: "progress"; easing.type: Easing.OutCubic }
   visible: opened || progress > 0

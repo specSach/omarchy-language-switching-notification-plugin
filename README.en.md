@@ -1,0 +1,207 @@
+# Language OSD_nt
+
+[Русский](README.md) · **English** · [Install](#install) · [Settings](#settings) · [Configuration](#config) · [IPC](#ipc) · [Changelog](CHANGELOG.md)
+
+I switch between English and Russian throughout the day. I wanted to see the result as I typed, without looking up at the bar. This Omarchy Shell plugin shows a small, click-through keyboard indicator at the bottom right of the focused monitor.
+
+![Five styles showing English and Russian keyboard layouts](docs/styles-en.gif)
+
+The animation compares all five styles. On the desktop you get a single card. Switching again updates it in place, without stealing focus or adding entries to notification history.
+
+<a id="install"></a>
+## Install
+
+Use an Omarchy release with Quickshell plugin support. If needed, first configure your layouts under **Setup → Keyboard → Keyboard Inputs**. Keep using your existing shortcut or click the layout widget in the bar.
+
+```sh
+omarchy plugin add https://github.com/specSach/omarchy-language-switching-notification-plugin.git --enable
+```
+
+Run `omarchy-shell osd.language_nt preview` to check the current layout. A single XKB layout stays quiet unless you switch input methods or use the optional lock-key integration.
+
+**Already running 1.0.0?** Update the existing installation:
+
+```sh
+omarchy plugin update osd.language_nt
+omarchy restart shell
+```
+
+Quickshell can keep the previous service in memory across updates. Restarting the shell once loads the new code. Existing configuration keys remain supported. Select **Original** to restore the previous appearance and timing.
+
+```sh
+omarchy plugin disable osd.language_nt
+omarchy plugin enable osd.language_nt
+omarchy plugin list
+omarchy plugin remove osd.language_nt
+```
+
+<a id="settings"></a>
+## Settings
+
+```sh
+omarchy-shell osd.language_nt settings
+```
+
+With the optional [menu entry](#integration), use **Setup → Keyboard → Language OSD_nt**.
+
+<img src="docs/settings-en.png" width="640" alt="Settings with an interactive sample and style controls">
+
+Click the sample to cycle through example layouts. **Preview** also displays a demo on the selected screen. Neither changes your input. Changes save automatically. Use `Tab` / `Shift+Tab` to navigate, `Enter` or `Space` to select, arrow keys to adjust sliders and `Esc` or an outside click to close.
+
+### Appearance
+
+| Style | Behavior |
+|---|---|
+| Dynamic | Icon and active code. Switch again within 520 ms to unfold the other layouts. The card folds back before fading. |
+| Classic | Icon, localized caption and sliding selection. |
+| Minimal | Icon and layout codes without the caption. |
+| Typography | Larger code and the language name translated into the display language. |
+| Micro | Only the active code. |
+
+Presets change a set of appearance and timing options. **Balanced** pairs Dynamic with Liquid, **Subtle** pairs Minimal with Slide, **Focus** pairs Micro with Roll and **Original** pairs Classic with Slide. They preserve your placement, profiles and custom codes.
+
+**Materials:** System uses Omarchy's popup surface, Solid makes it opaque, Glass adds translucency, Soft tints the background and Accent uses the highlight color as the background. Glass blur depends on your Hyprland rules. Theme colors, fonts, scale, borders and corner radius follow Omarchy.
+
+**Display language:** change **Setup → Region → Language** to update the settings, caption and language names live. The plugin ships 50 locales. Switching the interface from English to Russian changes `Layout` to `Раскладка`, while `EN` and `RU` stay in keyboard order.
+
+![Classic in Catppuccin and Catppuccin Latte](docs/preview.gif)
+
+### Position
+
+Pick a point on the nine-position grid. Corners use both margins, side centers use the margin for their edge, and the center stays centered. Margins are measured before shell scaling.
+
+With **Only one monitor** enabled, Auto follows the focused screen at the time of the event. Choose a specific connector to pin the card. Disconnecting it falls back to the focused output. Disable the toggle to show on every monitor.
+
+The bar's reserved space is respected. Overlap avoidance adds room for the dock using Omarchy's sizing rules, recognized edge keyboards and the stock bottom-center OSD. Unrecognized third-party overlays may need manual margins.
+
+### Motion
+
+- **Liquid** stretches the leading edge before the trailing edge catches up. **Slide** moves the selection as one piece.
+- **Roll** displays a single code with a vertical transition. **Fade** uses opacity instead of an entrance slide.
+- With **adaptive display time** and the default 900 ms base, Micro lasts about 650 ms, other single changes 900 ms, the second quick change 1100 ms, and further changes 1400 ms. Turn the option off for fixed timing.
+- **Adaptive speed** shortens travel on repeated switches and skips the transition from the fifth quick change. Omarchy's animation toggle takes precedence. The countdown line is optional and off by default.
+
+### Behavior
+
+Smart profiles select Minimal for supported terminals and editors, Dynamic for Telegram and common browsers, and Micro for games and fullscreen windows. Fullscreen Impress presentations hide the card. Detection is based on window IDs and cannot identify every application.
+
+Choose Auto, Micro or Hide independently for games and fullscreen apps. Priority: exact `profiles` entry → game rule → fullscreen rule → smart profile → global style. To check a window's ID, use `hyprctl -j activewindow | jq -r '.class'`.
+
+<a id="integration"></a>
+## Optional integration
+
+**Menu.** Merge this entry into `~/.config/omarchy/extensions/omarchy-menu.jsonc`, keeping any existing entries:
+
+```json
+{
+  "setup.keyboard.language_nt": {
+    "icon": "󰌌",
+    "label": "Language OSD_nt",
+    "action": "omarchy-shell osd.language_nt settings"
+  }
+}
+```
+
+**Caps Lock and Num Lock.** On Lua-based Omarchy, add the following lines to `~/.config/hypr/bindings.lua`:
+
+```lua
+hl.bind("Caps_Lock", hl.dsp.event("osd.language_nt:caps"), { non_consuming = true, ignore_mods = true })
+hl.bind("Num_Lock", hl.dsp.event("osd.language_nt:num"), { non_consuming = true, ignore_mods = true })
+```
+
+Run `hyprctl reload` followed by `hyprctl configerrors`. The latter should be empty. These bindings let keypresses through and tell the plugin to check the actual lock state. Caps Lock also adds a badge to the layout card when on. Each indicator has its own Behavior toggle. Remove the snippets if you uninstall the plugin.
+
+<a id="config"></a>
+## Configuration
+
+The settings panel creates `~/.config/omarchy/osd.language_nt.json` on first edit. To edit it manually, use **Behavior → Advanced · JSON**. Only include the keys you want to change. Use JSON without comments or trailing commas.
+
+Example: custom labels and colors, Minimal for VS Code, no card in OBS, and a larger top-right card on the external monitor:
+
+```json
+{
+  "style": "dynamic",
+  "motion": "liquid",
+  "smart": true,
+  "aliases": { "EN": "ENG", "RU": "РУС" },
+  "colors": { "EN": "#89b4fa", "RU": "#a6e3a1" },
+  "profiles": { "code": "minimal", "com.obsproject.studio": "hide" },
+  "screens": { "DP-1": { "position": "top-right", "marginY": 32, "size": 115 } }
+}
+```
+
+For a single code with a fixed 700 ms timeout:
+
+```json
+{ "style": "micro", "displayDuration": 700, "adaptiveTimer": false }
+```
+
+<details>
+<summary><b>All settings, ranges and defaults</b></summary>
+
+| Key | Default | Values |
+|---|---|---|
+| `style` | `dynamic` | `dynamic`, `classic`, `minimal`, `typography`, `micro` |
+| `material` | `system` | `system`, `solid`, `glass`, `soft`, `accent` |
+| `size` | `100` | 75–150% |
+| `position` | `bottom-right` | `top-left`, `top`, `top-right`, `left`, `center`, `right`, `bottom-left`, `bottom`, `bottom-right` |
+| `margin` | `20` | Shared margin, 0–96 |
+| `marginX`, `marginY` | `margin` | Per-axis spacing, 0–96 |
+| `activeMonitorOnly` | `true` | Single output or all |
+| `monitor` | `""` | Output name from `hyprctl monitors`, empty for automatic |
+| `avoidOverlaps` | `true` | Extra clearance for recognized layers |
+| `showIcon`, `showLabel` | `true` | Keyboard icon and Classic caption |
+| `showAllLayouts` | `true` | Set to `false` for the active code only |
+| `maxVisibleLayouts` | `4` | 1–4; above this limit show only the active code |
+| `followSystemCorners` | `true` | `false` uses a base radius of 10 |
+| `motion` | `liquid` | `liquid`, `slide`, `roll`, `fade` |
+| `displayDuration` | `900` | 250–10000 ms before fade-out |
+| `animationIn`, `animationSwitch`, `animationOut` | `170`, `190`, `110` | 0–280 ms |
+| `animationsEnabled`, `adaptiveSpeed`, `adaptiveTimer` | `true` | Motion, speed and time adjustments |
+| `progress` | `false` | Countdown line |
+| `smart`, `showOnStartup` | `false` | Automatic profiles and initial display for multiple layouts |
+| `fullscreen`, `games` | `inherit` | `inherit` (Auto), `micro`, `hide` |
+| `capsLock`, `numLock` | `true` | Notifications require the bindings above |
+| `aliases` | `{}` | Original code → 1–5 characters without whitespace or angle brackets |
+| `colors` | `{}` | Original code → `#RRGGBB` |
+| `profiles` | `{}` | Case-insensitive app ID → style or `hide` |
+| `screens` | `{}` | Output name → local appearance and placement |
+
+</details>
+
+**Export** overwrites `~/.config/omarchy/osd.language_nt.export.json` with the current settings. **Import** validates that file and replaces the current settings. **Reset** restores defaults. To confirm Import or Reset, press the same button twice within four seconds. Invalid edits leave the last valid settings in memory. Fix the reported field or reset the configuration.
+
+<a id="ipc"></a>
+## IPC and troubleshooting
+
+```sh
+omarchy-shell osd.language_nt settings          # open settings
+omarchy-shell osd.language_nt preview           # show the actual layout
+omarchy-shell osd.language_nt demo              # demonstrate the next code
+omarchy-shell osd.language_nt close             # dismiss settings and OSD
+omarchy-shell osd.language_nt preset balanced   # balanced | original | focus | subtle
+omarchy-shell osd.language_nt exportConfig      # write the export file
+omarchy-shell osd.language_nt importConfig      # import without a UI prompt
+omarchy-shell osd.language_nt refresh           # read devices again
+omarchy-shell osd.language_nt status | jq       # diagnostics
+```
+
+`selected` is zero-based. `labels` lists codes before aliases. `cacheHits` counts recognized events, `deviceReads` counts device queries, `sequence` counts shows and `error` reports configuration issues. Counters belong to this plugin only.
+
+- **Target not found:** check `omarchy plugin list` and enable the plugin. If the status fields still look like the old version after updating, restart the shell.
+- **Preview works but switches are silent:** check layouts, `profiles`, game and fullscreen rules. Try `refresh` after changing keyboards.
+- **Only one code:** check the style, `motion`, `showAllLayouts` and layout limit. Dynamic intentionally starts collapsed.
+
+## Compatibility and development
+
+| Environment | Status |
+|---|---|
+| Omarchy 4.6.3, Hyprland 0.57.2, Quickshell 0.3.2, 125% scaling | Tested locally |
+| Other Omarchy Shell versions | Require compatible plugin, `qs.Commons` and `qs.Ui` APIs |
+| Older Waybar-only configurations | Unsupported |
+
+The service runs inside `omarchy-shell`. `xkbcli` supplies names on startup. Known `activelayout` events use a cache. Device changes, ambiguous events and lock-key signals trigger reconciliation via `hyprctl`. Omarchy's `InputMethodState` supplies Fcitx state. No polling loop or extra daemon.
+
+From the repository root run `node --test`, `omarchy plugin validate .`, `bash tests/render.sh ru` and `bash tests/render.sh en`. Add an output directory as the second render argument to save the frames. Node is only required for tests.
+
+[Report a bug or suggest a feature](https://github.com/specSach/omarchy-language-switching-notification-plugin/issues/new/choose) · [Releases](https://github.com/specSach/omarchy-language-switching-notification-plugin/releases)

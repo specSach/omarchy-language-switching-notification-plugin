@@ -39,6 +39,7 @@ Item {
   property int retries: 0
   property bool showing: false
   property string output: ""
+  property string warmOutput: ""
   readonly property var options: Config.resolve(store.values, "")
   readonly property var preferences: store
   readonly property var translations: strings
@@ -171,6 +172,7 @@ Item {
       keyboard = selected
     const first = !initialized
     initialized = true
+    if (first && codes.length > 1) warmOutput = target
     // Lock LEDs can be per device. Prefer the device whose bit changed.
     const nextCaps = next.find(k => previous.some(p => p.name === k.name && k.capsLock !== p.capsLock))?.capsLock ?? selected?.capsLock ?? false
     const nextNum = next.find(k => previous.some(p => p.name === k.name && k.numLock !== p.numLock))?.numLock ?? selected?.numLock ?? false
@@ -261,9 +263,14 @@ Item {
       id: host
       required property var modelData
       readonly property bool wanted: root.showing && !root.locked && (!root.options.activeMonitorOnly || root.output === modelData.name)
+      // Prepare only the initial monitor in the background. Other monitors
+      // pay the creation cost on first use and keep their instance afterwards.
+      readonly property bool warm: !!root.warmOutput && root.warmOutput === modelData.name
+      asynchronous: !wanted
       active: false
+      onWarmChanged: if (warm) active = true
       onWantedChanged: if (wanted) active = true
-      Component.onCompleted: if (wanted) active = true
+      Component.onCompleted: if (wanted || warm) active = true
       sourceComponent: Local.LanguageOsd { controller: root; screen: host.modelData; requested: host.wanted }
     }
   }

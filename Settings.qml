@@ -9,12 +9,18 @@ import "." as Local
 Item {
   id: root
   required property var controller
-  OverlayWindow {
+  PanelWindow {
     id: win
-    shown: true
+    anchors { left: true; right: true; top: true; bottom: true }
+    color: "transparent"
+    exclusionMode: ExclusionMode.Ignore
+    WlrLayershell.layer: WlrLayer.Overlay
+    WlrLayershell.keyboardFocus: WlrKeyboardFocus.Exclusive
     WlrLayershell.namespace: "omarchy-keyboard-panel"
     Rectangle {
       anchors.fill: parent
+      LayoutMirroring.enabled: Commons.I18n.rightToLeft
+      LayoutMirroring.childrenInherit: true
       color: Util.alpha(Commons.Color.background, 0.47)
       MouseArea { anchors.fill: parent; onClicked: root.controller.settingsOpen = false }
       Local.SettingsPane {
