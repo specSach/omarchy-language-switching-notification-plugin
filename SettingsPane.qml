@@ -14,6 +14,27 @@ BorderSurface {
   readonly property var opts: controller.options
   property int tab: 0
   property int sample: 0
+  property var lockSample: ({kind: "num", device: {capsLock: false, numLock: true}})
+  function showLock(kind, external) {
+    if (external) {
+      controller.previewLock(kind)
+      lockSample = controller.lockCard
+    } else {
+      const device = Object.assign({}, lockSample.device)
+      device[kind + "Lock"] = !device[kind + "Lock"]
+      lockSample = {kind, device}
+    }
+    sample++
+  }
+  function playSample(external) {
+    if (tab === 4) {
+      const kind = lockSample.kind === "caps" ? "num" : "caps"
+      showLock(kind, external)
+    } else {
+      sample++
+      if (external) controller.demo()
+    }
+  }
   property string confirmAction: ""
   readonly property int pad: Style.space(18)
   readonly property int gap: Style.space(7)
@@ -156,7 +177,7 @@ BorderSurface {
         id: preview
         text: pane.t("preview")
         selected: true
-        onClicked: { pane.sample++; pane.controller.demo() }
+        onClicked: pane.playSample(true)
       }
       Action { id: close; text: "󰅖"; width: height; onClicked: pane.controller.settingsOpen = false }
     }
@@ -167,9 +188,20 @@ BorderSurface {
       radius: pane.radius
       color: Util.mix(pane.color, pane.accent, 0.09)
       clip: true
-      MouseArea { anchors.fill: parent; onClicked: pane.sample++ }
+      MouseArea { anchors.fill: parent; onClicked: pane.playSample(false) }
+      Local.LockIndicator {
+        visible: pane.tab === 4
+        anchors.centerIn: parent
+        scale: Math.min(1, (parent.width - pane.pad) / Math.max(1,width), (parent.height - pane.gap) / Math.max(1,height))
+        options: pane.opts
+        notice: ({kind: pane.lockSample.kind, device: pane.lockSample.device, both: pane.opts.combineLocks})
+        translations: pane.controller.translations
+        sequence: pane.sample
+        animate: visible
+      }
       Local.LayoutIndicator {
         id: sampleCard
+        visible: pane.tab !== 4
         LayoutMirroring.enabled: false
         LayoutMirroring.childrenInherit: true
         anchors.centerIn: parent
@@ -191,13 +223,15 @@ BorderSurface {
       width: parent.width
       spacing: pane.gap
       Repeater {
-        model: ["appearance", "position", "motion", "behavior"]
+        model: ["appearance", "position", "motion", "behavior", "indicators"]
         Action {
           required property string modelData
           required property int index
           text: pane.t(modelData)
           selected: pane.tab === index
-          width: (tabs.width - 3 * pane.gap) / 4
+          width: (tabs.width - 4 * pane.gap) / 5
+          fontSize: Style.font.bodySmall
+          horizontalPadding: Style.space(2)
           onClicked: pane.tab = index
         }
       }
@@ -288,8 +322,6 @@ BorderSurface {
           Check { option: "smart" }
           Choice { option: "fullscreen"; values: Config.choices.fullscreen; display: [pane.t("auto"), "Micro", pane.t("hide")] }
           Choice { option: "games"; values: Config.choices.games; display: [pane.t("auto"), "Micro", pane.t("hide")] }
-          Check { option: "capsLock" }
-          Check { option: "numLock" }
           Check { option: "showOnStartup" }
           Action {
             isInScroll: true
@@ -299,6 +331,23 @@ BorderSurface {
               pane.controller.settingsOpen = false
               Quickshell.execDetached(["omarchy-launch-editor", pane.prefs.path])
             }
+          }
+        }
+        Column {
+          visible: pane.tab === 4
+          width: parent.width
+          spacing: pane.gap
+          Check { option: "capsLock" }
+          Check { option: "numLock" }
+          Check { option: "lockColors" }
+          Check { option: "combineLocks" }
+          Check { option: "layoutLocks" }
+          Range { option: "lockDuration"; low: 250; high: 10000; stepSize: 50; suffix: " ms" }
+          Choice {
+            option: "preview"
+            values: ["caps", "num"]
+            display: ["󰘲  Caps Lock", "󰎠  Num Lock"]
+            update: kind => pane.showLock(kind, true)
           }
         }
       }

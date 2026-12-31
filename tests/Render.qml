@@ -32,7 +32,7 @@ ShellRoot {
       color: Util.mix(Commons.Color.background, Commons.Color.accent, 0.1)
       Plugin.SettingsPane {
         id: pane
-        visible: root.frame < 4
+        visible: root.frame < 4 || root.frame === 33
         width: 620
         height: 630
         anchors.centerIn: parent
@@ -40,7 +40,7 @@ ShellRoot {
       }
       Rectangle {
         id: gallery
-        visible: !pane.visible
+        visible: !pane.visible && root.frame < 33
         anchors.centerIn: parent
         width: 600
         height: 440
@@ -80,6 +80,30 @@ ShellRoot {
           }
         }
       }
+      Rectangle {
+        id: locks
+        visible: root.frame >= 34
+        anchors.centerIn: parent
+        width: 400
+        height: 320
+        color: scene.color
+        Column {
+          anchors.centerIn: parent
+          spacing: 18
+          Repeater {
+            model: 3
+            Plugin.LockIndicator {
+              required property int index
+              anchors.horizontalCenter: parent.horizontalCenter
+              options: root.options
+              translations: strings
+              notice: ({kind: index ? "num" : "caps", both: index === 2,
+                device: {capsLock: index === 0, numLock: index !== 0}})
+              onImplicitWidthChanged: if (root.ready && (implicitWidth > 395 || implicitWidth < 1)) console.error("Bad width", index)
+            }
+          }
+        }
+      }
     }
   }
   Timer {
@@ -95,15 +119,17 @@ ShellRoot {
   }
   Timer {
     id: tick
-    interval: root.frame < 5 || root.frame === 32 ? 320 : 24
+    interval: root.frame < 5 || root.frame >= 32 ? 320 : 24
     onTriggered: {
-      const target = root.frame < 4 ? scene : gallery
+      const target = pane.visible ? scene : locks.visible ? locks : gallery
       target.grabToImage(image => {
         const path = root.out + "/" + String(root.frame).padStart(2, "0") + ".png"
         if (!image.saveToFile(path)) console.error("Could not save frame", path)
-        if (++root.frame === 33) { console.log("NT_RENDER_OK"); Qt.quit(); return }
+        if (++root.frame === 36) { console.log("NT_RENDER_OK"); Qt.quit(); return }
         if (root.frame < 4) pane.tab = root.frame
         if (root.frame === 32) Commons.Color.loadColors(light.text)
+        if (root.frame === 33) { Commons.Color.loadColors(dark.text); pane.tab = 4 }
+        if (root.frame === 35) { Style.reduceMotion = true; Commons.Color.loadColors(light.text) }
         tick.restart()
       })
     }

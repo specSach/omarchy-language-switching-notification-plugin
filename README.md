@@ -24,7 +24,7 @@ omarchy plugin add https://github.com/specSach/omarchy-language-switching-notifi
 
 Для проверки выполни `omarchy-shell osd.language_nt preview` или переключи язык. С одной раскладкой автоматический показ происходит только при смене метода ввода или состояния подключённых клавиш-индикаторов.
 
-**Если уже установлена версия 1.0.0**, обнови её вместо повторной установки:
+**Если плагин уже установлен**, обнови его вместо повторной установки:
 
 ```sh
 omarchy plugin update osd.language_nt
@@ -32,6 +32,8 @@ omarchy restart shell
 ```
 
 При обновлении Quickshell может сохранить прежний сервис в памяти. Однократный перезапуск оболочки загружает новый код. Старые параметры JSON поддерживаются. Для привычного вида версии 1.0 выбери пресет **Original**.
+
+**Переход с 1.3.0:** если подключал Caps Lock и Num Lock, добавь две [привязки отпускания](#integration) с `release = true`. Пользовательский файл `bindings.lua` автоматически не перезаписывается.
 
 | Управление | Команда |
 |---|---|
@@ -92,6 +94,17 @@ omarchy-shell osd.language_nt settings
 
 Для игр и полного экрана можно отдельно выбрать `Auto`, `Micro` или «Скрыть». Приоритет: точное правило `profiles` → правило для игры → правило полного экрана → автоматический выбор → основной стиль. Узнать идентификатор текущего окна: `hyprctl -j activewindow | jq -r '.class'`.
 
+### Индикаторы
+
+<img src="docs/locks-ru.png" width="400" alt="Caps Lock со стрелкой, Num Lock с цифрами и совместная карточка">
+
+У Caps Lock значок ⇪ и цвет предупреждения, у Num Lock — `123` и основной акцент темы. Неактивное состояние приглушено. Название и подпись «ВКЛ» или «ВЫКЛ» видны и в монохромной теме.
+
+- На вкладке [«Индикаторы»](docs/indicators-ru.png) можно отдельно включать уведомления, выбирать разные цвета и настраивать время показа от 250 мс до 10 с. По умолчанию это 1,2 с.
+- При быстром нажатии разных клавиш на одной клавиатуре появятся две строки. Последняя изменённая клавиша выделена жирным. Выключи «Объединять уведомления», чтобы видеть только последнее изменение.
+- По желанию добавь значки активных блокировок к карточке раскладки. По умолчанию эта опция выключена.
+- Кнопки **Caps Lock** и **Num Lock** в строке «Просмотр» показывают пример, даже если уведомления выключены. Нажми ещё раз до исчезновения карточки, чтобы увидеть обратное состояние. Предпросмотр не переключает клавиши.
+
 <a id="integration"></a>
 ## Интеграция с Omarchy
 
@@ -109,14 +122,16 @@ omarchy-shell osd.language_nt settings
 }
 ```
 
-**Caps Lock и Num Lock.** Для Omarchy с Lua-конфигурацией добавь в `~/.config/hypr/bindings.lua` по одной строке для каждой нужной клавиши:
+**Caps Lock и Num Lock.** Для Omarchy с Lua-конфигурацией добавь в `~/.config/hypr/bindings.lua` следующие строки. Если первые две уже есть, добавь только последние две:
 
 ```lua
 hl.bind("Caps_Lock", hl.dsp.event("osd.language_nt:caps"), { non_consuming = true, ignore_mods = true })
 hl.bind("Num_Lock", hl.dsp.event("osd.language_nt:num"), { non_consuming = true, ignore_mods = true })
+hl.bind("Caps_Lock", hl.dsp.event("osd.language_nt:caps:up"), { release = true, non_consuming = true, ignore_mods = true })
+hl.bind("Num_Lock", hl.dsp.event("osd.language_nt:num:up"), { release = true, non_consuming = true, ignore_mods = true })
 ```
 
-Выполни `hyprctl reload`, затем `hyprctl configerrors`. В исправной конфигурации вторая команда ничего не выведет. Привязки пропускают нажатия и отправляют плагину сигнал о необходимости проверить состояние. При включённом Caps Lock рядом с раскладкой появится дополнительный значок. Оба уведомления отключаются отдельно на вкладке «Поведение».
+Выполни `hyprctl reload`, затем `hyprctl configerrors`. В исправной конфигурации вторая команда ничего не выведет. Привязки пропускают ввод. XKB может выключить блокировку только при отпускании клавиши. Плагин сверяет состояние каждой физической клавиатуры с её предыдущим состоянием. Если изменение не подтверждено или устройства дают противоречивые результаты, плагин не угадывает значение. Без привязок отпускания длительное удержание может привести к пропуску выключения.
 
 При удалении плагина убери добавленные строки из личных настроек, если они больше не нужны.
 
@@ -171,6 +186,9 @@ hl.bind("Num_Lock", hl.dsp.event("osd.language_nt:num"), { non_consuming = true,
 | `smart`, `showOnStartup` | `false` | Автопрофили и показ при запуске с несколькими раскладками |
 | `fullscreen`, `games` | `inherit` | `inherit` (Auto), `micro`, `hide` |
 | `capsLock`, `numLock` | `true` | Для уведомлений нужны привязки выше |
+| `lockColors`, `combineLocks` | `true` | Разные акценты и совместная карточка |
+| `layoutLocks` | `false` | Значки активных блокировок при смене раскладки |
+| `lockDuration` | `1200` | Время показа блокировок, 250–10000 мс |
 | `aliases` | `{}` | Исходный код → 1–5 символов без пробелов и угловых скобок |
 | `colors` | `{}` | Исходный код → `#RRGGBB` |
 | `profiles` | `{}` | Идентификатор приложения без учёта регистра → стиль или `hide` |
@@ -187,6 +205,8 @@ hl.bind("Num_Lock", hl.dsp.event("osd.language_nt:num"), { non_consuming = true,
 omarchy-shell osd.language_nt settings          # открыть настройки
 omarchy-shell osd.language_nt preview           # показать текущую раскладку
 omarchy-shell osd.language_nt demo              # демонстрация следующего кода
+omarchy-shell osd.language_nt previewLock caps  # пример Caps Lock
+omarchy-shell osd.language_nt previewLock num   # пример Num Lock
 omarchy-shell osd.language_nt close             # закрыть панель и индикатор
 omarchy-shell osd.language_nt preset balanced   # balanced | original | focus | subtle
 omarchy-shell osd.language_nt exportConfig      # экспорт
@@ -195,7 +215,7 @@ omarchy-shell osd.language_nt refresh           # перечитать клав�
 omarchy-shell osd.language_nt status | jq       # диагностика
 ```
 
-`selected` — индекс с нуля, `labels` — исходные коды до подстановки псевдонимов. `cacheHits` считает распознанные события, `deviceReads` — запросы устройств, `sequence` — запуски показа, `error` — ошибку настроек. Счётчики относятся только к этому сервису.
+`selected` — индекс с нуля, `labels` — исходные коды до подстановки псевдонимов. `cacheHits` считает распознанные события, `deviceReads` — запросы устройств, `sequence` — запуски показа, `error` — ошибку настроек. Счётчики относятся только к этому сервису. `caps` и `num` — последние данные выбранной клавиатуры. `lockKind` — выделенная клавиша, `combined` — совместный показ, `previewing` — демонстрация.
 
 - **`Target not found`** — проверь `omarchy plugin list`, включи плагин. Если `status` возвращает старый набор полей после обновления, перезапусти оболочку.
 - **Превью работает, при наборе карточки нет** — проверь раскладки, `profiles`, режим игры и полного экрана. Для нестандартной клавиатуры попробуй `refresh`.

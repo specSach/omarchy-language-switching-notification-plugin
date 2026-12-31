@@ -13,12 +13,13 @@ const choices = { style: styles, position: positions, material: materials, motio
 const numbers = {
   margin: [20, 0, 96], marginX: [20, 0, 96], marginY: [20, 0, 96], size: [100, 75, 150],
   displayDuration: [900, 250, 10000], maxVisibleLayouts: [4, 1, 4], animationIn: [170, 0, 280],
-  animationOut: [110, 0, 280], animationSwitch: [190, 0, 280]
+  animationOut: [110, 0, 280], animationSwitch: [190, 0, 280], lockDuration: [1200, 250, 10000]
 }
 const switches = {
   showIcon: true, showLabel: true, showAllLayouts: true, activeMonitorOnly: true, showOnStartup: false,
   followSystemCorners: true, animationsEnabled: true, adaptiveTimer: true, adaptiveSpeed: true,
-  progress: false, smart: false, capsLock: true, numLock: true, avoidOverlaps: true
+  progress: false, smart: false, capsLock: true, numLock: true, avoidOverlaps: true,
+  lockColors: true, combineLocks: true, layoutLocks: false
 }
 function record(x) { return !!x && typeof x === "object" && !Array.isArray(x) }
 function has(x, key) { return Object.prototype.hasOwnProperty.call(x, key) }

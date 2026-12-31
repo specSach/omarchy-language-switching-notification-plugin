@@ -7,11 +7,8 @@ QtObject {
   property bool animate: true
   property string material: "system"
   property string custom: ""
-  property bool warning: false
-  property bool inactive: false
   readonly property color original: Commons.Color.popups.background
-  readonly property color target: warning ? Commons.Color.warning : inactive ? Commons.Color.muted
-    : custom || Commons.Color.accent
+  readonly property color target: custom || Commons.Color.accent
   property color paper: material === "solid" ? Util.alpha(original, 1)
     : material === "glass" ? Util.alpha(original, 0.84)
     : material === "soft" ? Util.mix(original, target, 0.13)

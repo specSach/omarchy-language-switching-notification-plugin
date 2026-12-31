@@ -35,7 +35,8 @@ PanelWindow {
   property real progress: 0
   function animate() {
     motion.stop()
-    const duration = options.animationsEnabled ? Style.duration(opened ? options.animationIn : options.animationOut) : 0
+    const enter = controller.lockKind ? Math.min(160, options.animationIn) : options.animationIn
+    const duration = options.animationsEnabled && !Style.reduceMotion ? Style.duration(opened ? enter : options.animationOut) : 0
     if (!duration) { progress = opened ? 1 : 0; return }
     motion.duration = duration
     motion.to = opened ? 1 : 0
@@ -63,25 +64,39 @@ PanelWindow {
   // The card morphs inside a stable, click-through layer. No Wayland resize
   // round trip per animation frame and no clipping when the pill stretches.
   implicitWidth: Math.max(1, Math.min(Style.space(560), (screen?.width || 800) - 2 * gapX))
-  implicitHeight: Math.min(Style.space(150), screen?.height || 200)
-  Local.LayoutIndicator {
+  implicitHeight: Math.min(Style.space(180), screen?.height || 200)
+  Item {
     id: card
     readonly property var host: panel.controller
-    options: panel.options
-    mode: panel.mode
-    labels: host.codes
-    selection: host.selection
-    caption: host.translations.t("layout")
-    languageName: host.languageName
-    expanded: host.expanded
-    streak: host.streak
-    caps: host.caps
-    lockKind: host.lockKind
-    lockOn: lockKind === "caps" ? host.caps : host.num
-    lockText: host.translations.t(lockOn ? "on" : "off")
-    animate: panel.opened && panel.progress > 0
-    sequence: host.sequence
-    dwell: host.duration
+    readonly property bool moving: panel.opened && panel.progress > 0
+    width: locks.visible ? locks.width : layoutCard.width
+    height: locks.visible ? locks.height : layoutCard.height
+    Local.LayoutIndicator {
+      id: layoutCard
+      visible: !locks.visible
+      options: panel.options
+      mode: panel.mode
+      labels: card.host.codes
+      selection: card.host.selection
+      caption: card.host.translations.t("layout")
+      languageName: card.host.languageName
+      expanded: card.host.expanded
+      streak: card.host.streak
+      caps: card.host.caps
+      num: card.host.num
+      animate: visible && card.moving
+      sequence: card.host.sequence
+      dwell: card.host.duration
+    }
+    Local.LockIndicator {
+      id: locks
+      visible: !!notice
+      options: panel.options
+      translations: card.host.translations
+      notice: card.host.lockCard
+      animate: visible && card.moving
+      sequence: card.host.sequence
+    }
     opacity: panel.progress
     transformOrigin: panel.rightEdge ? Item.Right : panel.leftEdge ? Item.Left : Item.Center
     scale: (panel.options.motion === "fade" ? 1 : 0.97 + 0.03 * panel.progress) * Math.min(1, parent.width / Math.max(1,width))

@@ -17,16 +17,13 @@ BorderSurface {
   property bool expanded: false
   property bool animate: true
   property bool caps: false
-  property string lockKind: ""
-  property bool lockOn: false
-  property string lockText: ""
+  property bool num: false
   property int streak: 1
   property int sequence: 0
   property int dwell: 900
-  readonly property bool lock: lockKind !== ""
-  readonly property bool tiny: mode === "micro" && !lock
-  readonly property bool full: mode === "typography" && !lock
-  readonly property bool compact: tiny || full || lock || labels.length > options.maxVisibleLayouts
+  readonly property bool tiny: mode === "micro"
+  readonly property bool full: mode === "typography"
+  readonly property bool compact: tiny || full || labels.length > options.maxVisibleLayouts
     || (mode === "dynamic" && !expanded) || options.motion === "roll"
   readonly property bool moving: animate && options.animationsEnabled && !Style.reduceMotion
   readonly property int speed: moving ? Style.duration(Config.timing(options,mode,streak).switchMs) : 0
@@ -35,15 +32,15 @@ BorderSurface {
   readonly property int pad: tiny ? unit(4) : unit(9)
   readonly property int gap: unit(10)
   readonly property int rounding: options.followSystemCorners ? Style.cornerRadius : unit(10)
-  readonly property var names: lock ? [lockText] : labels.map(code => Object.prototype.hasOwnProperty.call(options.aliases, code) ? options.aliases[code] : code)
+  readonly property var names: labels.map(code => Object.prototype.hasOwnProperty.call(options.aliases, code) ? options.aliases[code] : code)
   readonly property bool rtl: Commons.I18n.rightToLeft
-  readonly property bool badge: !lock && caps && options.capsLock
+  readonly property bool capsBadge: options.layoutLocks && caps && options.capsLock
+  readonly property bool numBadge: options.layoutLocks && num && options.numLock
   readonly property bool icon: !tiny && !full && options.showIcon
-  readonly property string title: lock ? (lockKind === "caps" ? "Caps Lock" : "Num Lock")
-    : full ? languageName : mode === "classic" && options.showLabel ? caption : ""
+  readonly property string title: full ? languageName : mode === "classic" && options.showLabel ? caption : ""
   readonly property int textWidth: Math.min(unit(240), Math.ceil(metrics.advanceWidth))
   property real titleSpace: title ? textWidth + gap : 0
-  property real badgeSpace: badge ? unit(22) + gap : 0
+  property real badgeSpace: (Number(capsBadge) + Number(numBadge)) * (unit(24) + gap)
   property real iconSpace: icon ? unit(24) + gap : 0
   property real paddingSize: pad
   component Morph: NumberAnimation { duration: card.speed; easing.type: Easing.OutCubic }
@@ -62,8 +59,6 @@ BorderSurface {
     animate: card.moving
     material: card.options.material
     custom: Object.prototype.hasOwnProperty.call(card.options.colors, card.labels[card.selection]) ? card.options.colors[card.labels[card.selection]] : ""
-    warning: card.lock && card.lockOn
-    inactive: card.lock && !card.lockOn
   }
   TextMetrics {
     id: metrics
@@ -90,7 +85,7 @@ BorderSurface {
   Label {
     x: card.start(0, width)
     width: Math.max(0, card.iconSpace - card.gap)
-    text: card.lock ? "󰘶" : "󰌌"
+    text: "󰌌"
     font.pixelSize: Math.round(card.body * 1.4)
   }
   Label {
@@ -103,7 +98,7 @@ BorderSurface {
     x: card.start(card.iconSpace + card.titleSpace, width)
     anchors.verticalCenter: parent.verticalCenter
     names: card.names
-    current: card.lock ? 0 : card.selection
+    current: card.selection
     tones: card.colors
     compact: card.compact
     motion: card.options.motion
@@ -114,12 +109,18 @@ BorderSurface {
     inset: card.unit(3)
     Behavior on cellHeight { Morph {} }
   }
-  Label {
-    x: card.start(card.iconSpace + card.titleSpace + track.width + card.gap, width)
-    width: Math.max(0, card.badgeSpace - card.gap)
-    text: "󰘶"
-    color: tones.readable(tones.paper, Commons.Color.warning)
-    font.pixelSize: Math.round(card.body * 1.4)
+  Repeater {
+    model: 2
+    Label {
+      required property int index
+      visible: index === 0 ? card.capsBadge : card.numBadge
+      x: card.start(card.iconSpace + card.titleSpace + track.width + card.gap
+        + (index && card.capsBadge ? width + card.gap : 0), width)
+      width: card.unit(24)
+      text: index === 0 ? "󰘲" : "󰎠"
+      color: tones.readable(tones.paper, index === 0 && card.options.lockColors ? Commons.Color.warning : Commons.Color.accent)
+      font.pixelSize: Math.round(card.body * 1.4)
+    }
   }
   Rectangle {
     id: line

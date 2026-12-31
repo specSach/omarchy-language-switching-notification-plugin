@@ -19,7 +19,7 @@ omarchy plugin add https://github.com/specSach/omarchy-language-switching-notifi
 
 Run `omarchy-shell osd.language_nt preview` to check the current layout. A single XKB layout stays quiet unless you switch input methods or use the optional lock-key integration.
 
-**Already running 1.0.0?** Update the existing installation:
+**Already installed?** Update the existing installation:
 
 ```sh
 omarchy plugin update osd.language_nt
@@ -27,6 +27,8 @@ omarchy restart shell
 ```
 
 Quickshell can keep the previous service in memory across updates. Restarting the shell once loads the new code. Existing configuration keys remain supported. Select **Original** to restore the previous appearance and timing.
+
+**Upgrading from 1.3.0:** if you use Caps Lock and Num Lock notifications, add the two [release bindings](#integration) with `release = true`. Updates do not overwrite your `bindings.lua`.
 
 ```sh
 omarchy plugin disable osd.language_nt
@@ -87,6 +89,17 @@ Smart profiles select Minimal for supported terminals and editors, Dynamic for T
 
 Choose Auto, Micro or Hide independently for games and fullscreen apps. Priority: exact `profiles` entry → game rule → fullscreen rule → smart profile → global style. To check a window's ID, use `hyprctl -j activewindow | jq -r '.class'`.
 
+### Indicators
+
+<img src="docs/locks-en.png" width="400" alt="Caps Lock arrow, Num Lock digits and a combined notification">
+
+Caps Lock uses ⇪ and the theme's warning color, Num Lock uses `123` and the accent color. Inactive states are muted. Both the key name and ON/OFF label remain readable in monochrome themes.
+
+- In [Indicators](docs/indicators-en.png), enable either notification independently, choose separate colors and adjust display time from 250 ms to 10 seconds. The default is 1.2 seconds.
+- Press both keys in quick succession on the same keyboard to see two rows. The last changed key appears in bold. Turn off **Combine notifications** to show only the latest change.
+- Optionally show active lock icons on layout changes. This is off by default.
+- The **Caps Lock** and **Num Lock** preview buttons work even with notifications disabled. Click again before the card disappears to preview the opposite state. Previews never change keyboard state.
+
 <a id="integration"></a>
 ## Optional integration
 
@@ -102,14 +115,16 @@ Choose Auto, Micro or Hide independently for games and fullscreen apps. Priority
 }
 ```
 
-**Caps Lock and Num Lock.** On Lua-based Omarchy, add the following lines to `~/.config/hypr/bindings.lua`:
+**Caps Lock and Num Lock.** On Lua-based Omarchy, add the following lines to `~/.config/hypr/bindings.lua`. If the first two are already there, only add the last two:
 
 ```lua
 hl.bind("Caps_Lock", hl.dsp.event("osd.language_nt:caps"), { non_consuming = true, ignore_mods = true })
 hl.bind("Num_Lock", hl.dsp.event("osd.language_nt:num"), { non_consuming = true, ignore_mods = true })
+hl.bind("Caps_Lock", hl.dsp.event("osd.language_nt:caps:up"), { release = true, non_consuming = true, ignore_mods = true })
+hl.bind("Num_Lock", hl.dsp.event("osd.language_nt:num:up"), { release = true, non_consuming = true, ignore_mods = true })
 ```
 
-Run `hyprctl reload` followed by `hyprctl configerrors`. The latter should be empty. These bindings let keypresses through and tell the plugin to check the actual lock state. Caps Lock also adds a badge to the layout card when on. Each indicator has its own Behavior toggle. Remove the snippets if you uninstall the plugin.
+Run `hyprctl reload` followed by `hyprctl configerrors`. The latter should be empty. The bindings pass input through. XKB may clear the lock only on release. The plugin compares each physical keyboard with its own previous state and skips unconfirmed or conflicting transitions. Without release bindings a long hold can result in a missed unlock. Remove the snippets if you uninstall the plugin.
 
 <a id="config"></a>
 ## Configuration
@@ -162,6 +177,9 @@ For a single code with a fixed 700 ms timeout:
 | `smart`, `showOnStartup` | `false` | Automatic profiles and initial display for multiple layouts |
 | `fullscreen`, `games` | `inherit` | `inherit` (Auto), `micro`, `hide` |
 | `capsLock`, `numLock` | `true` | Notifications require the bindings above |
+| `lockColors`, `combineLocks` | `true` | Separate accent colors and a combined card |
+| `layoutLocks` | `false` | Active lock icons on layout changes |
+| `lockDuration` | `1200` | Lock display time, 250–10000 ms |
 | `aliases` | `{}` | Original code → 1–5 characters without whitespace or angle brackets |
 | `colors` | `{}` | Original code → `#RRGGBB` |
 | `profiles` | `{}` | Case-insensitive app ID → style or `hide` |
@@ -178,6 +196,8 @@ For a single code with a fixed 700 ms timeout:
 omarchy-shell osd.language_nt settings          # open settings
 omarchy-shell osd.language_nt preview           # show the actual layout
 omarchy-shell osd.language_nt demo              # demonstrate the next code
+omarchy-shell osd.language_nt previewLock caps  # Caps Lock example
+omarchy-shell osd.language_nt previewLock num   # Num Lock example
 omarchy-shell osd.language_nt close             # dismiss settings and OSD
 omarchy-shell osd.language_nt preset balanced   # balanced | original | focus | subtle
 omarchy-shell osd.language_nt exportConfig      # write the export file
@@ -186,7 +206,7 @@ omarchy-shell osd.language_nt refresh           # read devices again
 omarchy-shell osd.language_nt status | jq       # diagnostics
 ```
 
-`selected` is zero-based. `labels` lists codes before aliases. `cacheHits` counts recognized events, `deviceReads` counts device queries, `sequence` counts shows and `error` reports configuration issues. Counters belong to this plugin only.
+`selected` is zero-based. `labels` lists codes before aliases. `cacheHits` counts recognized events, `deviceReads` counts device queries, `sequence` counts shows and `error` reports configuration issues. Counters belong to this plugin only. `caps` and `num` are the latest readings from the selected keyboard. `lockKind` identifies the highlighted key, `combined` indicates two rows and `previewing` identifies a demo.
 
 - **Target not found:** check `omarchy plugin list` and enable the plugin. If the status fields still look like the old version after updating, restart the shell.
 - **Preview works but switches are silent:** check layouts, `profiles`, game and fullscreen rules. Try `refresh` after changing keyboards.

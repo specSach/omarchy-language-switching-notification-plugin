@@ -19,9 +19,9 @@ if ! timeout 30 qs -p "$work/config" --no-color >"$work/log" 2>&1 ||
   cat "$work/log"
   exit 1
 fi
-for n in {00..32}; do test -s "$NT_OUTPUT/$n.png"; done
+for n in {00..35}; do test -s "$NT_OUTPUT/$n.png"; done
 if [[ -n ${2:-} ]]; then
   mkdir -p "$2"
   cp "$NT_OUTPUT"/*.png "$2/"
 fi
-echo "Rendered 4 settings tabs and 5 OSD styles: ${1:-ru}"
+echo "Rendered 5 settings tabs, 5 OSD styles and lock indicators: ${1:-ru}"

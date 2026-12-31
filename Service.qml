@@ -7,6 +7,7 @@ import qs.Commons
 import "." as Local
 import "LayoutModel.js" as Model
 import "Config.js" as Config
+import "Locks.js" as Locks
 
 Item {
   id: root
@@ -22,10 +23,11 @@ Item {
   property int streak: 0
   property double lastSwitch: 0
   property string lastKey: ""
-  property string lockKind: ""
-  property bool caps: false
-  property bool num: false
-  property bool lockPending: false
+  property var lockCard: null
+  readonly property string lockKind: lockCard?.kind || ""
+  readonly property bool caps: !!keyboard?.capsLock
+  readonly property bool num: !!keyboard?.numLock
+  property var lockQueue: []
   property bool settingsOpen: false
   property bool previewing: false
   property bool expanded: false
@@ -68,7 +70,8 @@ Item {
   WatchedFile { id: shellConfig; path: root.home + "shell.json" }
   Translations { id: strings; directory: Qt.resolvedUrl("i18n") }
 
-  function reveal(kind, preview, demo) {
+  function reveal(card, preview, demo) {
+    const kind = card?.kind || ""
     if (locked || (!kind && !codes[index])) return
     const now = Date.now()
     const key = kind || (codes.join(",") + ":" + index)
@@ -83,11 +86,11 @@ Item {
     streak = !kind && !preview && !lockKind && now - lastSwitch < 520 ? streak + 1 : 1
     lastSwitch = preview ? 0 : now
     lastKey = key
-    lockKind = kind || ""
+    lockCard = card || null
     previewing = !!preview
     demoIndex = demo === undefined ? -1 : demo
     expanded = streak > 1 || demoIndex >= 0
-    const duration = Config.timing(currentOptions, style, streak).dwell
+    const duration = kind ? currentOptions.lockDuration : Config.timing(currentOptions, style, streak).dwell
     hide.interval = duration
     collapse.stop()
     if (expanded && duration > 500) { collapse.interval = duration - 240; collapse.restart() }
@@ -96,12 +99,22 @@ Item {
     hide.restart()
   }
   function dismiss() { hide.stop(); collapse.stop(); showing = false }
-  function preview() { reveal("", true) }
-  function demo() { reveal("", true, (selection + 1) % Math.max(1, codes.length)) }
+  function preview() { reveal(null, true) }
+  function demo() { reveal(null, true, (selection + 1) % Math.max(1, codes.length)) }
+  function previewLock(kind) {
+    if (kind !== "caps" && kind !== "num") return
+    const previous = showing && previewing ? lockCard : null
+    const sample = Object.assign({capsLock: false, numLock: false}, previous?.device || {})
+    sample[kind + "Lock"] = !sample[kind + "Lock"]
+    reveal({kind, device: sample, both: !!previous && options.combineLocks && (previous.both || previous.kind !== kind)}, true)
+  }
   readonly property int duration: hide.interval
   Timer { id: hide; onTriggered: root.showing = false }
   Timer { id: collapse; onTriggered: root.expanded = false }
-  onLockedChanged: if (locked) { dismiss(); settingsOpen = false }
+  onLockedChanged: {
+    if (locked) { dismiss(); settingsOpen = false; clearLocks() }
+    else if (initialized) refresh()
+  }
   onMonitorsChanged: if (showing && !monitors.includes(output)) output = target
   onSettingsOpenChanged: if (!settingsOpen) store.flush()
   Loader {
@@ -112,6 +125,7 @@ Item {
     target: "osd.language_nt"
     function preview(): string { root.preview(); return root.showing ? "ok" : "unavailable" }
     function demo(): void { root.demo() }
+    function previewLock(kind: string): void { root.previewLock(kind) }
     function settings(): void { root.settingsOpen = !root.locked }
     function close(): void { root.settingsOpen = false; root.dismiss() }
     function refresh(): void { root.refresh() }
@@ -127,7 +141,9 @@ Item {
       return JSON.stringify({ visible: root.showing, language: strings.language,
         caption: strings.t("layout"), labels: root.codes, selected: root.index, style: root.options.style,
         settings: root.settingsOpen, outputs: root.monitors, error: store.problem, deviceReads: root.reads,
-        cacheHits: root.fastHits, caps: root.caps, num: root.num, sequence: root.sequence })
+        cacheHits: root.fastHits, caps: root.caps, num: root.num, sequence: root.sequence,
+        lockKind: root.showing ? root.lockKind : "", combined: root.showing && !!root.lockCard?.both,
+        previewing: root.showing && root.previewing })
     }
   }
 
@@ -151,13 +167,25 @@ Item {
   }
   // A slow compositor at login must not consume the first real switch.
   Timer { id: retry; interval: 300; onTriggered: settle.restart() }
+  Timer { id: lockRetry; onTriggered: root.refresh() }
+  function clearLocks() {
+    lockRetry.stop()
+    lockQueue = []
+  }
+  function lockEvent(data) {
+    const input = Locks.event(data)
+    if (!input || locked) return
+    lockRetry.stop()
+    lockQueue = Locks.enqueue(lockQueue, input)
+    refresh()
+  }
   function accept(text) {
     if (dirty) return
     let rows
     try { rows = JSON.parse(text).keyboards } catch (_) {}
     if (!Array.isArray(rows)) {
       if (++retries <= 2) retry.restart()
-      else { pending = []; lockPending = false }
+      else { pending = []; clearLocks() }
       return
     }
     knownNames = rows.map(row => row.name)
@@ -165,25 +193,26 @@ Item {
     const previous = devices
     const changed = Model.change(previous, next, pending)
     pending = []
-    const selected = changed || Model.choose(next, keyboard?.name) || null
+    const locks = Locks.reconcile(previous, next, lockQueue)
+    lockQueue = locks.pending
+    lockRetry.stop()
+    if (lockQueue.length) {
+      lockRetry.interval = [40, 100, 240][Math.min(...lockQueue.map(item => item.tries)) - 1]
+      lockRetry.restart()
+    }
+    const last = locks.changes[locks.changes.length - 1]
+    const selected = changed || last?.device || Model.choose(next, keyboard?.name) || null
     devices = next
-    if (selected?.name !== keyboard?.name || selected?.layout !== keyboard?.layout
-        || selected?.variant !== keyboard?.variant || selected?.active_layout_index !== keyboard?.active_layout_index)
-      keyboard = selected
+    keyboard = selected
     const first = !initialized
     initialized = true
     if (first && codes.length > 1) warmOutput = target
-    // Lock LEDs can be per device. Prefer the device whose bit changed.
-    const nextCaps = next.find(k => previous.some(p => p.name === k.name && k.capsLock !== p.capsLock))?.capsLock ?? selected?.capsLock ?? false
-    const nextNum = next.find(k => previous.some(p => p.name === k.name && k.numLock !== p.numLock))?.numLock ?? selected?.numLock ?? false
-    const kind = !first && lockPending
-      ? nextCaps !== caps && options.capsLock ? "caps" : nextNum !== num && options.numLock ? "num" : "" : ""
-    caps = nextCaps
-    num = nextNum
-    lockPending = false
-    if (kind) reveal(kind)
-    else if (codes.length < 2 && !engine) showing = false
-    else if ((changed && !engine) || (first && options.showOnStartup)) reveal("")
+    const prior = showing && !previewing && output === target ? lockCard : null
+    const card = locks.changes.length ? Locks.presentation(locks.changes, Config.resolve(store.values, target), prior) : null
+    if (card) reveal(card)
+    else if (codes.length < 2 && !engine) {
+      if (!lockKind) showing = false
+    } else if ((changed && !engine) || (first && options.showOnStartup)) reveal(null)
   }
   function layoutEvent(parts) {
     const [name, description] = parts
@@ -201,7 +230,7 @@ Item {
     const updated = Object.assign({}, k, {active_layout_index: next, active_keymap: description})
     devices[slot] = updated
     keyboard = updated
-    if (!engine && codes.length > 1) reveal("")
+    if (!engine && codes.length > 1) reveal(null)
   }
   Component.onCompleted: { refresh(); if (options.avoidOverlaps) geometry.start() }
   Connections {
@@ -209,17 +238,15 @@ Item {
     function onRawEvent(event) {
       if (event.name === "activelayout") {
         root.layoutEvent(event.parse(2))
-      } else if (event.name === "custom" && (event.data === "osd.language_nt:caps" || event.data === "osd.language_nt:num")) {
-        if (root.options.capsLock || root.options.numLock) {
-          root.lockPending = true
-          root.refresh()
-        }
+      } else if (event.name === "custom") {
+        root.lockEvent(event.data)
       } else if (event.name === "openlayer" || event.name === "closelayer") {
         if (/osk|wvkbd|squeekboard|onboard|maliit|virtual-keyboard/i.test(event.data)
             || (event.data === "omarchy-osd" && !root.showing && root.options.position === "bottom"))
           if (root.options.avoidOverlaps) geometry.restart()
       } else if (event.name === "configreloaded") {
         root.pending = []
+        root.clearLocks()
         root.refresh()
       }
     }
@@ -242,7 +269,7 @@ Item {
     const previous = previousMethod
     previousMethod = method
     if (initialized && previous && method && previous !== method && (input.methods || []).length > 1)
-      Qt.callLater(function() { root.reveal("") })
+      Qt.callLater(function() { root.reveal(null) })
   }
   Process {
     id: query
