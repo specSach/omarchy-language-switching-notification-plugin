@@ -166,6 +166,7 @@ Item {
     }
     function status(): string {
       return JSON.stringify({ visible: root.showing, language: strings.language,
+        settingsLanguage: root.options.settingsLanguage,
         caption: strings.t("layout"), labels: root.codes, selected: root.index, style: root.options.style,
         settings: root.settingsOpen, outputs: root.monitors, error: store.problem, deviceReads: root.reads,
         cacheHits: root.fastHits, caps: root.caps, num: root.num, sequence: root.sequence,

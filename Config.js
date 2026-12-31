@@ -10,7 +10,7 @@ const presets = {
 }
 const choices = { style: styles, position: positions, material: materials, motion: ["liquid", "slide", "roll", "fade"],
   fullscreen: ["inherit", "micro", "hide"], games: ["inherit", "micro", "hide"],
-  uiLanguage: ["ru", "en", "system"] }
+  uiLanguage: ["system", "ru", "en"], settingsLanguage: ["ru", "en"] }
 const numbers = {
   margin: [20, 0, 96], marginX: [20, 0, 96], marginY: [20, 0, 96], size: [100, 75, 150],
   displayDuration: [900, 250, 10000], maxVisibleLayouts: [4, 1, 4], animationIn: [170, 0, 280],
@@ -38,7 +38,7 @@ function clean(raw, errors, nested) {
   if (!record(raw)) return out
   for (const k of Object.keys(raw)) {
     const value = raw[k]
-    if (k === "uiLanguage" && nested) errors.push(k)
+    if (nested && (k === "uiLanguage" || k === "settingsLanguage")) errors.push(k)
     else if (has(choices, k) && choices[k].includes(value)) out[k] = value
     else if (has(switches, k) && typeof value === "boolean") out[k] = value
     else if (has(numbers, k) && Number.isFinite(value)) {

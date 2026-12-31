@@ -19,6 +19,14 @@ ShellRoot {
   property bool ready: false
   function demo() {}
   function preview() {}
+  function findText(item, text) {
+    if (item.text === text) return item
+    for (const child of item.children) {
+      const hit = findText(child, text)
+      if (hit) return hit
+    }
+    return null
+  }
   function titles(item) {
     if (item.objectName === "titleA" || item.objectName === "titleB") return [item]
     let result = []
@@ -38,7 +46,7 @@ ShellRoot {
       color: Util.mix(Commons.Color.background, Commons.Color.accent, 0.1)
       Plugin.SettingsPane {
         id: pane
-        visible: root.frame < 4 || root.frame === 33
+        visible: root.frame < 4 || root.frame === 33 || root.frame > 100
         width: 620
         height: 672
         anchors.centerIn: parent
@@ -112,7 +120,7 @@ ShellRoot {
       }
       Rectangle {
         id: motion
-        visible: root.frame >= 36
+        visible: root.frame >= 36 && root.frame <= 100
         anchors.centerIn: parent
         color: scene.color
         width: 400
@@ -149,10 +157,22 @@ ShellRoot {
   }
   Timer {
     id: tick
-    interval: root.frame < 5 || (root.frame >= 32 && root.frame <= 36) ? 320 : 24
+    // Let the theme and the lock row tints both settle after switching back
+    // from the light gallery before capturing the reference preview.
+    interval: root.frame === 33 ? 620
+      : root.frame < 5 || (root.frame >= 32 && root.frame <= 36) || root.frame > 100 ? 320 : 24
     onTriggered: {
       const target = pane.visible ? scene : locks.visible ? locks : motion.visible ? motion : gallery
       if (strings.language !== Quickshell.env("NT_EXPECTED")) console.error("Bad locale", strings.language)
+      if (pane.visible) {
+        const english = (Quickshell.env("NT_EXPECTED") === "en") !== (root.frame > 100)
+        if (!root.findText(pane, english ? "Preview" : "Просмотр") ||
+            pane.t("uiLanguage") !== (english ? "Indicator language" : "Язык индикатора"))
+          console.error("Bad locale: settings", root.frame)
+        if ((root.frame === 33 || root.frame === 101) &&
+            (pane.tab !== 4 || !root.findText(pane, strings.t("on")) || !root.findText(pane, strings.t("off"))))
+          console.error("Bad locale: lock preview", root.frame)
+      }
       if (motion.visible) {
         const labels = root.titles(stack)
         if (labels.length !== 2) console.error("Bad width: missing Typography labels")
@@ -166,7 +186,13 @@ ShellRoot {
       target.grabToImage(image => {
         const path = root.out + "/" + String(root.frame).padStart(2, "0") + ".png"
         if (!image.saveToFile(path)) console.error("Could not save frame", path)
-        if (++root.frame === 101) { console.log("NT_RENDER_OK"); Qt.quit(); return }
+        if (++root.frame === 103) { console.log("NT_RENDER_OK"); Qt.quit(); return }
+        if (root.frame === 101) {
+          const button = root.findText(pane, root.options.settingsLanguage === "ru" ? "EN" : "RU")
+          if (!button || !button.clicked) { console.error("Bad locale: missing switch"); Qt.quit(); return }
+          button.clicked()
+        }
+        if (root.frame === 102) pane.tab = 0
         if (root.frame < 4) pane.tab = root.frame
         if (root.frame === 32) Commons.Color.loadColors(light.text)
         if (root.frame === 33) { Commons.Color.loadColors(dark.text); pane.tab = 4 }

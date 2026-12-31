@@ -13,9 +13,8 @@ ln -s "$repo" "$work/config/Plugin"
 cp "$repo/tests/Render.qml" "$work/config/shell.qml"
 printf '%s\n' "${1:-ru}" >"$OMARCHY_LANGUAGE_FILE"
 case ${1:-ru} in
-  en) echo 'ru' >"$OMARCHY_LANGUAGE_FILE"; echo '{"uiLanguage":"en"}' >"$NT_OUTPUT/osd.language_nt.json" ;;
-  ru) echo 'en' >"$OMARCHY_LANGUAGE_FILE" ;;
-  *) echo '{"uiLanguage":"system"}' >"$NT_OUTPUT/osd.language_nt.json" ;;
+  en) echo 'ru' >"$OMARCHY_LANGUAGE_FILE"; echo '{"uiLanguage":"en","settingsLanguage":"en"}' >"$NT_OUTPUT/osd.language_nt.json" ;;
+  ru) echo 'en' >"$OMARCHY_LANGUAGE_FILE"; echo '{"uiLanguage":"ru"}' >"$NT_OUTPUT/osd.language_nt.json" ;;
 esac
 export QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software QT_QPA_PLATFORMTHEME= QT_STYLE_OVERRIDE= QT_SCALE_FACTOR=2
 if ! timeout 30 qs -p "$work/config" --no-color >"$work/log" 2>&1 ||
@@ -24,9 +23,11 @@ if ! timeout 30 qs -p "$work/config" --no-color >"$work/log" 2>&1 ||
   cat "$work/log"
   exit 1
 fi
-for n in {00..99} 100; do test -s "$NT_OUTPUT/$n.png"; done
+for n in {00..99} 100 101 102; do test -s "$NT_OUTPUT/$n.png"; done
+if [[ $NT_EXPECTED == en ]]; then expected=ru; else expected=en; fi
+grep -q "\"settingsLanguage\": \"$expected\"" "$NT_OUTPUT/osd.language_nt.json"
 if [[ -n ${2:-} ]]; then
   mkdir -p "$2"
   cp "$NT_OUTPUT"/*.png "$2/"
 fi
-echo "Rendered settings, styles and 65 mixed Typography frames: ${1:-ru}"
+echo "Rendered settings, styles, 65 mixed Typography frames and independent panel language switch: ${1:-ru}"

@@ -48,6 +48,8 @@ With the optional [menu entry](#integration), use **Setup → Keyboard → Langu
 
 <img src="docs/settings-en.png" width="640" alt="Settings with an interactive sample and style controls">
 
+**RU / EN** next to **Preview** (Просмотр) changes only the settings panel. Select **EN** on any tab to switch the panel from the default Russian to English. The choice is saved automatically. Use `Tab` to focus the switch and `←` / `→` to change the language. The OSD and its preview keep their own language.
+
 Click the sample to cycle through example layouts. **Preview** also displays a demo on the selected screen. Neither changes your input. Changes save automatically. Use `Tab` / `Shift+Tab` to navigate, `Enter` or `Space` to select, arrow keys to adjust sliders and `Esc` or an outside click to close.
 
 ### Appearance
@@ -64,7 +66,7 @@ Presets change a set of appearance and timing options. **Balanced** pairs Dynami
 
 **Materials:** System uses Omarchy's popup surface, Solid makes it opaque, Glass adds translucency, Soft tints the background and Accent uses the highlight color as the background. Glass blur depends on your Hyprland rules. Theme colors, fonts, scale, borders and corner radius follow Omarchy.
 
-**Display language:** Russian is the default even on an English desktop. In the first row of the first tab (**Вид → Язык интерфейса**), choose **English** for English, or **System** (Системный) to follow **Setup → Region → Language** across 50 locales. Settings, captions and language names update immediately. Keyboard layouts are unaffected.
+**Indicator language:** the OSD and its preview follow **Setup → Region → Language** by default (50 locales). Choose **Русский** or **English** to override the system language. Existing `uiLanguage` preferences from 1.4.0 still apply to the indicator. Keyboard layouts are unaffected.
 
 ![Classic in Catppuccin and Catppuccin Latte](docs/preview.gif)
 
@@ -163,7 +165,8 @@ For a single code with a fixed 700 ms timeout:
 | Key | Default | Values |
 |---|---|---|
 | `style` | `dynamic` | `dynamic`, `classic`, `minimal`, `typography`, `micro` |
-| `uiLanguage` | `ru` | `ru`, `en`, `system` (plugin-wide) |
+| `settingsLanguage` | `ru` | `ru`, `en` — settings panel only |
+| `uiLanguage` | `system` | `system`, `ru`, `en` — OSD and its preview |
 | `combineLayout`, `rowMotion` | `true` | Group layouts with lock notifications, animate rows |
 | `smoothResize`, `fadeNames` | `true` | Animate width and crossfade language names |
 | `material` | `system` | `system`, `solid`, `glass`, `soft`, `accent` |

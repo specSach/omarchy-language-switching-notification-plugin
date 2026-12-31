@@ -12,6 +12,14 @@ BorderSurface {
   required property var controller
   readonly property var prefs: controller.preferences
   readonly property var opts: controller.options
+  // Only the sample uses the OSD locale. The panel is always Russian or English.
+  Local.PluginStrings {
+    id: panelStrings
+    preference: pane.opts.settingsLanguage
+    system: pane.controller.translations.system
+  }
+  LayoutMirroring.enabled: false
+  LayoutMirroring.childrenInherit: true
   property int tab: 0
   property int sample: 0
   property var lockSample: ({kind: "num", device: {capsLock: false, numLock: true}})
@@ -47,10 +55,10 @@ BorderSurface {
   function t(key) {
     if (key === "capsLock") return "Caps Lock"
     if (key === "numLock") return "Num Lock"
-    return controller.translations.t(key)
+    return panelStrings.t(key)
   }
   function names(keys) {
-    return keys.map(k => controller.translations.t("choice." + k, k[0].toUpperCase() + k.slice(1)))
+    return keys.map(k => panelStrings.t("choice." + k, k[0].toUpperCase() + k.slice(1)))
   }
   function set(key, value) { prefs.update(key, value); confirmAction = "" }
   function confirm(action) {
@@ -158,8 +166,7 @@ BorderSurface {
       width: range.width * 0.2 - pane.gap * 2
       height: pane.rowHeight
       horizontalAlignment: Text.AlignRight
-      text: (pane.opts.uiLanguage === "system" ? Commons.I18n.formatNumber(slider.value) : String(slider.value))
-        + (range.suffix === " ms" && pane.controller.translations.language === "ru" ? " мс" : range.suffix)
+      text: String(slider.value) + (range.suffix === " ms" && panelStrings.language === "ru" ? " мс" : range.suffix)
     }
   }
   Column {
@@ -174,11 +181,68 @@ BorderSurface {
         text: "󰌌   Language OSD_nt"
         font.bold: true
         font.pixelSize: Style.font.title
-        width: heading.width - preview.width - close.width - 2 * pane.gap
+        width: Math.max(0, heading.width - languageSwitch.width - preview.width - close.width - 3 * pane.gap)
         height: pane.rowHeight
+      }
+      Rectangle {
+        id: languageSwitch
+        readonly property int inset: Style.space(3)
+        readonly property int cell: Style.space(39)
+        readonly property int current: Config.choices.settingsLanguage.indexOf(panelStrings.language)
+        width: 2 * (cell + inset)
+        height: pane.rowHeight
+        radius: Math.min(pane.radius, height / 2)
+        color: Util.mix(pane.color, pane.ink, 0.07)
+        border.color: Util.alpha(pane.ink, 0.2)
+        function choose(index) {
+          if (current !== index) pane.set("settingsLanguage", Config.choices.settingsLanguage[index])
+          languages.itemAt(index).forceActiveFocus()
+        }
+        Rectangle {
+          x: languageSwitch.inset + languageSwitch.current * width
+          y: languageSwitch.inset
+          width: languageSwitch.cell
+          height: parent.height - 2 * y
+          radius: Math.max(0, parent.radius - y)
+          color: Util.alpha(pane.accent, 0.24)
+          Behavior on x {
+            NumberAnimation {
+              duration: pane.opts.animationsEnabled && !Style.reduceMotion ? Style.duration(145) : 0
+              easing.type: Easing.OutCubic
+            }
+          }
+        }
+        Repeater {
+          id: languages
+          model: Config.choices.settingsLanguage
+          Action {
+            required property string modelData
+            required property int index
+            readonly property bool chosen: languageSwitch.current === index
+            x: languageSwitch.inset + index * width
+            y: languageSwitch.inset
+            width: languageSwitch.cell
+            height: languageSwitch.height - 2 * y
+            radius: Math.max(0, languageSwitch.radius - y)
+            horizontalPadding: 0
+            bordered: false
+            foreground: chosen ? pane.accent : pane.ink
+            text: modelData.toUpperCase()
+            tooltipText: modelData === "ru" ? "Настройки на русском" : "Settings in English"
+            activeFocusOnTab: chosen
+            Accessible.role: Accessible.RadioButton
+            Accessible.name: tooltipText
+            Accessible.checked: chosen
+            Accessible.onPressAction: clicked()
+            onClicked: languageSwitch.choose(index)
+            Keys.onLeftPressed: languageSwitch.choose(0)
+            Keys.onRightPressed: languageSwitch.choose(1)
+          }
+        }
       }
       Action {
         id: preview
+        width: Style.space(92)
         text: pane.t("preview")
         selected: true
         onClicked: pane.playSample(true)
@@ -250,7 +314,7 @@ BorderSurface {
           Choice {
             option: "uiLanguage"
             values: Config.choices.uiLanguage
-            display: ["Русский", "English", pane.t("systemLanguage")]
+            display: [pane.t("systemLanguage"), "Русский", "English"]
           }
           Choice {
             option: "preset"

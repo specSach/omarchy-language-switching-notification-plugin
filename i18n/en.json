@@ -2,7 +2,7 @@
   "layout": "Layout",
   "preview": "Preview",
   "appearance": "Appearance",
-  "uiLanguage": "Interface language",
+  "uiLanguage": "Indicator language",
   "systemLanguage": "System",
   "combineLayout": "Combine layout and lock notifications",
   "rowMotion": "Animate rows entering and leaving",

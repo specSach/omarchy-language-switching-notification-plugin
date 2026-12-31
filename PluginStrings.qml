@@ -7,7 +7,7 @@ QtObject {
   required property string preference
   readonly property string language: preference === "system" ? system.language : preference
   readonly property bool rtl: preference === "system" && Commons.I18n.rightToLeft
-  readonly property Commons.Translations system: Commons.Translations { directory: Qt.resolvedUrl("i18n") }
+  property Commons.Translations system: Commons.Translations { directory: Qt.resolvedUrl("i18n") }
   readonly property Commons.WatchedFile russian: Commons.WatchedFile {
     path: root.preference === "ru" && root.system.language !== "ru" ? root.system.catalogPath("ru") : ""
   }

@@ -4,14 +4,22 @@ const timeline = require("../Timeline.js")
 const config = require("../Config.js")
 const defaults = config.resolve({}, "")
 
-test("Russian is the plugin default; English and following the shell are explicit preferences", () => {
-  assert.equal(defaults.uiLanguage, "ru")
+test("the panel defaults to Russian independently of system or saved 1.4.0 indicator preferences", () => {
+  assert.equal(defaults.uiLanguage, "system")
+  assert.equal(defaults.settingsLanguage, "ru")
   for (const uiLanguage of ["ru", "en", "system"]) {
-    const saved = config.validate({uiLanguage})
-    assert.deepEqual(saved.errors, [])
-    assert.equal(config.resolve(saved.values, "DP-1").uiLanguage, uiLanguage)
+    assert.equal(config.resolve({uiLanguage}, "").settingsLanguage, "ru")
+    for (const settingsLanguage of ["ru", "en"]) {
+      const saved = config.validate({uiLanguage, settingsLanguage})
+      assert.deepEqual(saved.errors, [])
+      const active = config.resolve(saved.values, "DP-1")
+      assert.equal(active.uiLanguage, uiLanguage)
+      assert.equal(active.settingsLanguage, settingsLanguage)
+    }
   }
   assert.deepEqual(config.validate({uiLanguage:"../other"}).errors, ["uiLanguage"])
+  assert.deepEqual(config.validate({settingsLanguage:"system"}).errors, ["settingsLanguage"])
+  assert.deepEqual(config.validate({screens:{HDMI:{settingsLanguage:"en"}}}).errors, ["settingsLanguage"])
 })
 
 test("layout and both keys survive every order and expire independently", () => {

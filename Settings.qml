@@ -19,8 +19,6 @@ Item {
     WlrLayershell.namespace: "omarchy-keyboard-panel"
     Rectangle {
       anchors.fill: parent
-      LayoutMirroring.enabled: root.controller.translations.rtl
-      LayoutMirroring.childrenInherit: true
       color: Util.alpha(Commons.Color.background, 0.47)
       MouseArea { anchors.fill: parent; onClicked: root.controller.settingsOpen = false }
       Local.SettingsPane {

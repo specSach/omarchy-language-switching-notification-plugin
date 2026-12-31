@@ -2,7 +2,7 @@
   "layout": "Раскладка",
   "preview": "Просмотр",
   "appearance": "Вид",
-  "uiLanguage": "Язык интерфейса",
+  "uiLanguage": "Язык индикатора",
   "systemLanguage": "Системный",
   "combineLayout": "Объединять раскладку и блокировки",
   "rowMotion": "Плавное добавление и удаление строк",
