@@ -19,7 +19,13 @@ ShellRoot {
   property bool ready: false
   function demo() {}
   function preview() {}
-  Translations { id: strings; directory: Qt.resolvedUrl("Plugin/i18n") }
+  function titles(item) {
+    if (item.objectName === "titleA" || item.objectName === "titleB") return [item]
+    let result = []
+    for (const child of item.children) result = result.concat(titles(child))
+    return result
+  }
+  Plugin.PluginStrings { id: strings; preference: root.options.uiLanguage }
   Plugin.Preferences { id: store; directory: root.out + "/" }
   WatchedFile { id: dark; path: Quickshell.env("OMARCHY_PATH") + "/themes/catppuccin/colors.toml" }
   WatchedFile { id: light; path: Quickshell.env("OMARCHY_PATH") + "/themes/catppuccin-latte/colors.toml" }
@@ -34,7 +40,7 @@ ShellRoot {
         id: pane
         visible: root.frame < 4 || root.frame === 33
         width: 620
-        height: 630
+        height: 672
         anchors.centerIn: parent
         controller: root
       }
@@ -71,8 +77,7 @@ ShellRoot {
                 mode: parent.modelData
                 labels: root.codes
                 selection: root.frame >= 10 && root.frame < 21 ? 1 : 0
-                caption: strings.t("layout")
-                languageName: strings.t(selection ? "lang.RU" : "lang.EN")
+                translations: strings
                 expanded: root.frame >= 6 && root.frame < 25
                 onImplicitWidthChanged: if (root.ready && (implicitWidth > 385 || implicitWidth < 1)) console.error("Bad width", mode)
               }
@@ -82,7 +87,7 @@ ShellRoot {
       }
       Rectangle {
         id: locks
-        visible: root.frame >= 34
+        visible: root.frame >= 34 && root.frame < 36
         anchors.centerIn: parent
         width: 400
         height: 320
@@ -92,16 +97,41 @@ ShellRoot {
           spacing: 18
           Repeater {
             model: 3
-            Plugin.LockIndicator {
+            Plugin.LayoutIndicator {
               required property int index
               anchors.horizontalCenter: parent.horizontalCenter
               options: root.options
               translations: strings
-              notice: ({kind: index ? "num" : "caps", both: index === 2,
-                device: {capsLock: index === 0, numLock: index !== 0}})
+              rows: index === 2 ? ["caps","num"] : [index ? "num" : "caps"]
+              caps: index === 0
+              num: index !== 0
               onImplicitWidthChanged: if (root.ready && (implicitWidth > 395 || implicitWidth < 1)) console.error("Bad width", index)
             }
           }
+        }
+      }
+      Rectangle {
+        id: motion
+        visible: root.frame >= 36
+        anchors.centerIn: parent
+        color: scene.color
+        width: 400
+        height: 224
+        Plugin.LayoutIndicator {
+          id: stack
+          anchors.right: parent.right
+          anchors.bottom: parent.bottom
+          anchors.margins: 34
+          options: root.options
+          mode: "typography"
+          translations: strings
+          labels: root.codes
+          selection: root.frame >= 60 && root.frame < 74 ? 0 : 1
+          rows: root.frame < 42 ? ["caps"] : root.frame < 52 ? ["caps","layout"]
+            : root.frame < 60 ? ["caps","layout","num"] : root.frame < 68 ? ["caps","num","layout"]
+            : root.frame < 80 ? ["num","layout"] : root.frame < 90 ? ["layout"] : ["layout","caps"]
+          caps: root.frame < 80
+          num: true
         }
       }
     }
@@ -119,17 +149,29 @@ ShellRoot {
   }
   Timer {
     id: tick
-    interval: root.frame < 5 || root.frame >= 32 ? 320 : 24
+    interval: root.frame < 5 || (root.frame >= 32 && root.frame <= 36) ? 320 : 24
     onTriggered: {
-      const target = pane.visible ? scene : locks.visible ? locks : gallery
+      const target = pane.visible ? scene : locks.visible ? locks : motion.visible ? motion : gallery
+      if (strings.language !== Quickshell.env("NT_EXPECTED")) console.error("Bad locale", strings.language)
+      if (motion.visible) {
+        const labels = root.titles(stack)
+        if (labels.length !== 2) console.error("Bad width: missing Typography labels")
+        if (!labels.some(label => label.text === strings.t(stack.selection ? "lang.RU" : "lang.EN")))
+          console.error("Bad title", root.frame)
+        for (const label of labels) {
+          if (label.truncated || label.contentWidth > label.width + 1)
+            console.error("Bad width", label.text, root.frame)
+        }
+      }
       target.grabToImage(image => {
         const path = root.out + "/" + String(root.frame).padStart(2, "0") + ".png"
         if (!image.saveToFile(path)) console.error("Could not save frame", path)
-        if (++root.frame === 36) { console.log("NT_RENDER_OK"); Qt.quit(); return }
+        if (++root.frame === 101) { console.log("NT_RENDER_OK"); Qt.quit(); return }
         if (root.frame < 4) pane.tab = root.frame
         if (root.frame === 32) Commons.Color.loadColors(light.text)
         if (root.frame === 33) { Commons.Color.loadColors(dark.text); pane.tab = 4 }
         if (root.frame === 35) { Style.reduceMotion = true; Commons.Color.loadColors(light.text) }
+        if (root.frame === 36) { Style.reduceMotion = false; Commons.Color.loadColors(dark.text) }
         tick.restart()
       })
     }

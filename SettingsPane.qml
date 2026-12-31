@@ -49,6 +49,9 @@ BorderSurface {
     if (key === "numLock") return "Num Lock"
     return controller.translations.t(key)
   }
+  function names(keys) {
+    return keys.map(k => controller.translations.t("choice." + k, k[0].toUpperCase() + k.slice(1)))
+  }
   function set(key, value) { prefs.update(key, value); confirmAction = "" }
   function confirm(action) {
     if (confirmAction !== action) { confirmAction = action; cancel.restart(); return }
@@ -88,7 +91,7 @@ BorderSurface {
     id: choice
     required property string option
     required property var values
-    property var display: values
+    property var display: pane.names(values)
     property var current: pane.opts[option]
     property var update: value => pane.set(option, value)
     width: parent.width
@@ -155,7 +158,8 @@ BorderSurface {
       width: range.width * 0.2 - pane.gap * 2
       height: pane.rowHeight
       horizontalAlignment: Text.AlignRight
-      text: Commons.I18n.formatNumber(slider.value) + range.suffix
+      text: (pane.opts.uiLanguage === "system" ? Commons.I18n.formatNumber(slider.value) : String(slider.value))
+        + (range.suffix === " ms" && pane.controller.translations.language === "ru" ? " мс" : range.suffix)
     }
   }
   Column {
@@ -189,31 +193,21 @@ BorderSurface {
       color: Util.mix(pane.color, pane.accent, 0.09)
       clip: true
       MouseArea { anchors.fill: parent; onClicked: pane.playSample(false) }
-      Local.LockIndicator {
-        visible: pane.tab === 4
-        anchors.centerIn: parent
-        scale: Math.min(1, (parent.width - pane.pad) / Math.max(1,width), (parent.height - pane.gap) / Math.max(1,height))
-        options: pane.opts
-        notice: ({kind: pane.lockSample.kind, device: pane.lockSample.device, both: pane.opts.combineLocks})
-        translations: pane.controller.translations
-        sequence: pane.sample
-        animate: visible
-      }
       Local.LayoutIndicator {
         id: sampleCard
-        visible: pane.tab !== 4
-        LayoutMirroring.enabled: false
-        LayoutMirroring.childrenInherit: true
         anchors.centerIn: parent
         scale: Math.min(1, (parent.width - pane.pad) / Math.max(1,width), (parent.height - pane.gap) / Math.max(1,height))
         options: pane.opts
-        caption: pane.t("layout")
+        translations: pane.controller.translations
+        rows: pane.tab !== 4 ? ["layout"] : !pane.opts.combineLocks ? [pane.lockSample.kind]
+          : pane.lockSample.kind === "caps" ? ["num", "caps"] : ["caps", "num"]
+        caps: pane.tab === 4 && pane.lockSample.device.capsLock
+        num: pane.tab === 4 && pane.lockSample.device.numLock
         labels: pane.controller.codes.length > 1 ? pane.controller.codes : ["EN", "RU"]
         selection: pane.sample % labels.length
-        languageName: pane.controller.translations.t("lang." + labels[selection], labels[selection])
         expanded: expand.running
         sequence: pane.sample
-        dwell: pane.opts.displayDuration
+        dwell: pane.tab === 4 ? pane.opts.lockDuration : pane.opts.displayDuration
         Timer { id: expand; interval: 680 }
         onSequenceChanged: if (sequence > 0) expand.restart()
       }
@@ -254,13 +248,17 @@ BorderSurface {
           width: parent.width
           spacing: pane.gap
           Choice {
+            option: "uiLanguage"
+            values: Config.choices.uiLanguage
+            display: ["Русский", "English", pane.t("systemLanguage")]
+          }
+          Choice {
             option: "preset"
             values: Object.keys(Config.presets)
-            display: ["Balanced", "Subtle", "Focus", "Original"]
             update: v => pane.prefs.apply(Object.assign({}, pane.prefs.values, Config.presets[v]), false)
           }
-          Choice { option: "style"; values: Config.styles; display: ["Dynamic", "Classic", "Minimal", "Typography", "Micro"] }
-          Choice { option: "material"; values: Config.materials; display: ["System", "Solid", "Glass", "Soft", "Accent"] }
+          Choice { option: "style"; values: Config.styles }
+          Choice { option: "material"; values: Config.materials }
           Range { option: "size"; low: 75; high: 150; stepSize: 5; suffix: "%" }
           Check { option: "showIcon" }
           Check { option: "showLabel" }
@@ -305,12 +303,16 @@ BorderSurface {
           visible: pane.tab === 2
           width: parent.width
           spacing: pane.gap
-          Choice { option: "motion"; values: Config.choices.motion; display: ["Liquid", "Slide", "Roll", "Fade"]; update: v => { pane.set("motion", v); pane.sample++ } }
+          Choice { option: "motion"; values: Config.choices.motion; update: v => { pane.set("motion", v); pane.sample++ } }
           Range { option: "displayDuration"; low: 250; high: 10000; stepSize: 50; suffix: " ms" }
           Range { option: "animationIn"; low: 0; high: 280; stepSize: 10; suffix: " ms" }
           Range { option: "animationSwitch"; low: 0; high: 280; stepSize: 10; suffix: " ms" }
           Range { option: "animationOut"; low: 0; high: 280; stepSize: 10; suffix: " ms" }
           Check { option: "animationsEnabled" }
+          Check { option: "combineLayout" }
+          Check { option: "rowMotion" }
+          Check { option: "smoothResize" }
+          Check { option: "fadeNames" }
           Check { option: "adaptiveTimer" }
           Check { option: "adaptiveSpeed" }
           Check { option: "progress" }
@@ -320,8 +322,8 @@ BorderSurface {
           width: parent.width
           spacing: pane.gap
           Check { option: "smart" }
-          Choice { option: "fullscreen"; values: Config.choices.fullscreen; display: [pane.t("auto"), "Micro", pane.t("hide")] }
-          Choice { option: "games"; values: Config.choices.games; display: [pane.t("auto"), "Micro", pane.t("hide")] }
+          Choice { option: "fullscreen"; values: Config.choices.fullscreen; display: [pane.t("auto"), pane.names(["micro"])[0], pane.t("hide")] }
+          Choice { option: "games"; values: Config.choices.games; display: [pane.t("auto"), pane.names(["micro"])[0], pane.t("hide")] }
           Check { option: "showOnStartup" }
           Action {
             isInScroll: true

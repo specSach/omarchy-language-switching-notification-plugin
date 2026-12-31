@@ -1,141 +1,144 @@
 import QtQuick
-import QtQuick.Window
 import qs.Commons
-import qs.Commons as Commons
 import qs.Ui
 import "." as Local
 import "Config.js" as Config
 
 BorderSurface {
-  id: card
+  id: surface
   required property var options
-  required property var labels
-  required property int selection
-  required property string caption
-  property string languageName: ""
+  required property var translations
+  property var labels: []
+  property int selection: 0
+  property var languageNames: labels.map(code => translations.t("lang." + code, code))
   property string mode: options.style
-  property bool expanded: false
-  property bool animate: true
+  property var rows: ["layout"]
   property bool caps: false
   property bool num: false
+  property bool expanded: false
+  property bool animate: true
   property int streak: 1
   property int sequence: 0
   property int dwell: 900
-  readonly property bool tiny: mode === "micro"
-  readonly property bool full: mode === "typography"
-  readonly property bool compact: tiny || full || labels.length > options.maxVisibleLayouts
-    || (mode === "dynamic" && !expanded) || options.motion === "roll"
+  readonly property string latest: rows[rows.length - 1] || ""
+  readonly property bool hasLayout: rows.includes("layout")
+  readonly property bool hasKeys: rows.includes("caps") || rows.includes("num")
   readonly property bool moving: animate && options.animationsEnabled && !Style.reduceMotion
-  readonly property int speed: moving ? Style.duration(Config.timing(options,mode,streak).switchMs) : 0
+  readonly property int speed: moving ? Style.duration(Config.timing(options, mode, streak).switchMs) : 0
   readonly property int body: Math.round(Style.font.body * options.size / 100)
   function unit(n) { return Style.space(n * options.size / 100) }
-  readonly property int pad: tiny ? unit(4) : unit(9)
-  readonly property int gap: unit(10)
   readonly property int rounding: options.followSystemCorners ? Style.cornerRadius : unit(10)
-  readonly property var names: labels.map(code => Object.prototype.hasOwnProperty.call(options.aliases, code) ? options.aliases[code] : code)
-  readonly property bool rtl: Commons.I18n.rightToLeft
-  readonly property bool capsBadge: options.layoutLocks && caps && options.capsLock
-  readonly property bool numBadge: options.layoutLocks && num && options.numLock
-  readonly property bool icon: !tiny && !full && options.showIcon
-  readonly property string title: full ? languageName : mode === "classic" && options.showLabel ? caption : ""
-  readonly property int textWidth: Math.min(unit(240), Math.ceil(metrics.advanceWidth))
-  property real titleSpace: title ? textWidth + gap : 0
-  property real badgeSpace: (Number(capsBadge) + Number(numBadge)) * (unit(24) + gap)
-  property real iconSpace: icon ? unit(24) + gap : 0
-  property real paddingSize: pad
-  component Morph: NumberAnimation { duration: card.speed; easing.type: Easing.OutCubic }
-  Behavior on titleSpace { Morph {} }
-  Behavior on badgeSpace { Morph {} }
-  Behavior on iconSpace { Morph {} }
-  Behavior on paddingSize { Morph {} }
-  implicitWidth: Math.ceil(borderLeft + borderRight + 2 * paddingSize + track.width + iconSpace + titleSpace + badgeSpace)
-  implicitHeight: Math.ceil(borderTop + borderBottom + 2 * paddingSize + track.height)
-  color: tones.paper
-  radius: Math.min(rounding, height / 2)
-  Behavior on radius { Morph {} }
-  borderSpec: Border.surfaceSpec("popups", "border", tones.outline, Math.max(1, Style.space(1)))
+  readonly property int keyHeight: Math.max(unit(32), body + unit(14))
+  readonly property int gap: unit(6)
+  readonly property int pillWidth: Math.ceil(Math.max(unit(56), keyMetrics.advanceWidth(translations.t("on")) + unit(20),
+    keyMetrics.advanceWidth(translations.t("off")) + unit(20)))
+  readonly property int keyWidth: keyHeight + Math.ceil(keyMetrics.advanceWidth("Caps Lock")) + unit(30) + pillWidth
+  readonly property int targetPad: hasKeys ? unit(10) : mode === "micro" ? unit(4) : unit(9)
+  property real pad: targetPad
+  readonly property var colors: tones
+  FontMetrics { id: keyMetrics; font.family: Style.font.family; font.pixelSize: surface.body; font.bold: true }
   Local.ThemePalette {
     id: tones
-    animate: card.moving
-    material: card.options.material
-    custom: Object.prototype.hasOwnProperty.call(card.options.colors, card.labels[card.selection]) ? card.options.colors[card.labels[card.selection]] : ""
+    animate: surface.moving
+    material: surface.options.material
+    custom: surface.hasLayout && Config.has(surface.options.colors, surface.labels[surface.selection])
+      ? surface.options.colors[surface.labels[surface.selection]] : ""
   }
-  TextMetrics {
-    id: metrics
-    font.family: Style.font.family
-    font.pixelSize: card.body
-    text: card.title
+  color: tones.paper
+  radius: Math.min(rounding, height / 2)
+  borderSpec: Border.surfaceSpec("popups", "border", tones.outline, Math.max(1, Style.space(1)))
+  LayoutMirroring.enabled: false
+  LayoutMirroring.childrenInherit: true
+
+  // The frame follows the target width, not intermediate frames of the pill.
+  // A new event retargets the running Behaviors without queuing transitions.
+  property real frameWidth: Math.max(hasLayout ? layoutRow.targetWidth : 0, hasKeys ? keyWidth : 0) + 2 * targetPad
+  component Resize: NumberAnimation {
+    duration: surface.options.smoothResize ? surface.speed : 0
+    easing.type: Easing.OutCubic
   }
-  component Label: Text {
-    anchors.verticalCenter: parent.verticalCenter
-    textFormat: Text.PlainText
-    font.family: Style.font.family
-    font.pixelSize: card.body
-    color: tones.text
-    horizontalAlignment: Text.AlignHCenter
-    elide: Text.ElideRight
+  Behavior on frameWidth { Resize {} }
+  Behavior on pad { Resize {} }
+  implicitWidth: Math.ceil(frameWidth + borderLeft + borderRight)
+  implicitHeight: Math.ceil(borderTop + borderBottom + 2 * pad + languageSlot.extent + capsSlot.extent + numSlot.extent - gap)
+  readonly property real innerWidth: Math.max(1, width - borderLeft - borderRight - 2 * pad)
+  component Slot: Item {
+    id: slot
+    required property string kind
+    required property real naturalHeight
+    readonly property bool wanted: surface.rows.includes(kind)
+    property real amount: wanted ? 1 : 0
+    readonly property real extent: amount * (naturalHeight + surface.gap)
+    Behavior on amount {
+      NumberAnimation {
+        duration: surface.options.rowMotion ? Math.min(surface.speed, Style.duration(slot.wanted ? 180 : 150)) : 0
+        easing.type: Easing.OutCubic
+      }
+    }
+    width: surface.innerWidth
+    height: naturalHeight
+    x: surface.borderLeft + surface.pad
+    visible: amount > 0
+    property real emphasis: surface.latest === kind ? 1 : 0.79
+    Behavior on emphasis { NumberAnimation { duration: Math.min(surface.speed, Style.duration(130)); easing.type: Easing.OutCubic } }
+    opacity: emphasis * Math.max(0, (amount - 0.63) / 0.37)
   }
-  // Keep the keyboard sequence in XKB order in both writing directions.
-  function start(offset, length) {
-    const reverse = rtl !== full
-    const ratio = Screen.devicePixelRatio || 1
-    const x = reverse ? width - borderRight - paddingSize - offset - length : borderLeft + paddingSize + offset
-    return Math.round(x * ratio) / ratio
-  }
-  Label {
-    x: card.start(0, width)
-    width: Math.max(0, card.iconSpace - card.gap)
-    text: "󰌌"
-    font.pixelSize: Math.round(card.body * 1.4)
-  }
-  Label {
-    x: card.start(card.iconSpace, width)
-    width: Math.max(0, card.titleSpace - card.gap)
-    text: card.title
-  }
-  Local.PillTrack {
-    id: track
-    x: card.start(card.iconSpace + card.titleSpace, width)
-    anchors.verticalCenter: parent.verticalCenter
-    names: card.names
-    current: card.selection
-    tones: card.colors
-    compact: card.compact
-    motion: card.options.motion
-    duration: card.speed
-    rounding: card.rounding
-    fontSize: card.full ? Math.round(card.body * 1.23) : card.body
-    cellHeight: Math.max(card.unit(27), fontSize + card.unit(10))
-    inset: card.unit(3)
-    Behavior on cellHeight { Morph {} }
-  }
-  Repeater {
-    model: 2
-    Label {
-      required property int index
-      visible: index === 0 ? card.capsBadge : card.numBadge
-      x: card.start(card.iconSpace + card.titleSpace + track.width + card.gap
-        + (index && card.capsBadge ? width + card.gap : 0), width)
-      width: card.unit(24)
-      text: index === 0 ? "󰘲" : "󰎠"
-      color: tones.readable(tones.paper, index === 0 && card.options.lockColors ? Commons.Color.warning : Commons.Color.accent)
-      font.pixelSize: Math.round(card.body * 1.4)
+  Slot {
+    id: languageSlot
+    kind: "layout"
+    y: surface.borderTop + surface.pad
+    naturalHeight: layoutRow.height
+    Local.LayoutRow {
+      id: layoutRow
+      anchors.centerIn: parent
+      scale: Math.min(1, parent.width / Math.max(1, width))
+      options: surface.options
+      mode: surface.mode
+      labels: surface.labels
+      selection: surface.selection
+      translations: surface.translations
+      languageNames: surface.languageNames
+      expanded: surface.expanded
+      tones: surface.colors
+      caps: surface.caps && !surface.rows.includes("caps")
+      num: surface.num && !surface.rows.includes("num")
+      streak: surface.streak
+      animate: surface.moving && languageSlot.amount > 0
     }
   }
+  component KeySlot: Slot {
+    id: key
+    naturalHeight: surface.keyHeight
+    Local.LockRow {
+      id: keyRow
+      anchors.centerIn: parent
+      width: Math.max(surface.keyWidth, key.width)
+      scale: Math.min(1, key.width / Math.max(1, width))
+      card: surface
+      caps: key.kind === "caps"
+      isOn: caps ? surface.caps : surface.num
+    }
+    function highlight() { keyRow.highlight() }
+  }
+  KeySlot { id: capsSlot; kind: "caps"; y: languageSlot.y + languageSlot.extent }
+  KeySlot { id: numSlot; kind: "num"; y: capsSlot.y + capsSlot.extent }
   Rectangle {
     id: line
-    visible: card.options.progress && !Style.reduceMotion && card.options.animationsEnabled
-    x: card.paddingSize + card.borderLeft
-    y: card.height - height - card.borderBottom - 1
-    width: Math.max(0, card.width - 2 * x) * fraction
-    height: card.unit(2)
+    visible: surface.options.progress && surface.moving
+    x: surface.pad + surface.borderLeft
+    y: surface.height - height - surface.borderBottom - 1
+    width: surface.innerWidth * fraction
+    height: surface.unit(2)
     color: tones.highlight
     property real fraction: 1
-    NumberAnimation { id: countdown; target: line; property: "fraction"; from: 1; to: 0; duration: Style.duration(card.dwell) }
+    NumberAnimation { id: countdown; target: line; property: "fraction"; from: 1; to: 0; duration: Style.duration(surface.dwell) }
   }
-  readonly property var colors: tones
-  function restart() { if (line.visible) countdown.restart() }
+  function restart() {
+    capsSlot.highlight()
+    numSlot.highlight()
+    if (line.visible) countdown.restart()
+    else countdown.stop()
+  }
   onSequenceChanged: Qt.callLater(restart)
-  onAnimateChanged: if (!animate) countdown.stop()
-  Component.onCompleted: restart()
+  onMovingChanged: Qt.callLater(restart)
 }

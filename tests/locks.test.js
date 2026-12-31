@@ -46,7 +46,7 @@ test("Num Lock on the laptop is reported even when the wireless keyboard was alr
   const after = model.keyboards([changed, {...usb, capsLock:false}, keyboard(true,true,"hl-virtual-keyboard-fcitx5")])
   const result = locks.reconcile([usb, laptop], after, events("num"))
   assert.deepEqual(result.changes, [{kind:"num", device:changed}])
-  assert.equal(locks.presentation(result.changes, {...defaults,numLock:false}, null), null)
+  assert.equal(locks.presentation(result.changes, {...defaults,numLock:false}), null)
 })
 
 test("hotplug, unrelated changes and contradictory snapshots never fabricate a transition", () => {
@@ -66,21 +66,19 @@ test("chords preserve press order, individual toggles and the most recent confir
   for (const [first, last] of [["caps", "num"], ["num", "caps"]]) {
     const queue = events(first, last, last + ":up", first + ":up")
     const {changes} = locks.reconcile([before], [device], queue)
-    assert.deepEqual(locks.presentation(changes, defaults, null), {kind:last, both:true, device})
-    assert.deepEqual(locks.presentation(changes, {...defaults, combineLocks:false}, null), {kind:last, both:false, device})
-    assert.deepEqual(locks.presentation(changes, {...defaults, [last+"Lock"]:false}, null), {kind:first, both:false, device})
-    assert.equal(locks.presentation(changes, {...defaults,capsLock:false,numLock:false}, null), null)
+    assert.deepEqual(locks.presentation(changes, defaults), {kind:last, keys:[first,last], device})
+    assert.deepEqual(locks.presentation(changes, {...defaults, [last+"Lock"]:false}), {kind:first, keys:[first], device})
+    assert.equal(locks.presentation(changes, {...defaults,capsLock:false,numLock:false}), null)
   }
 })
 
 test("successive cards combine only on the same keyboard and use one coherent snapshot", () => {
-  const first = {kind:"num", device:keyboard(false,true), both:false}
+  const first = {kind:"num", device:keyboard(false,true)}
   const device = keyboard(true,true)
-  const both = locks.presentation([{kind:"caps",device}], defaults, first)
-  assert.deepEqual(both, {kind:"caps", device, both:true})
-  const off = keyboard(false,true)
-  assert.deepEqual(locks.presentation([{kind:"caps",device:off}], defaults, both), {kind:"caps",device:off,both:true})
-  assert.equal(locks.presentation([{kind:"caps",device:keyboard(true,false,"usb")}], defaults, first).both, false)
+  const both = locks.presentation([first,{kind:"caps",device}], defaults)
+  assert.deepEqual(both, {kind:"caps", device, keys:["num","caps"]})
+  const usb = keyboard(true,false,"usb")
+  assert.deepEqual(locks.presentation([first,{kind:"caps",device:usb}], defaults), {kind:"caps",device:usb,keys:["caps"]})
 })
 
 test("lock timing is independent of layout timing and bad settings are rejected", () => {

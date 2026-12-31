@@ -37,15 +37,13 @@ function reconcile(before, after, queue) {
   return {changes, pending}
 }
 
-function presentation(changes, options, previous) {
-  let result = previous
-  for (const {kind, device} of changes) {
-    if (!options[kind + "Lock"]) continue
-    const both = options.combineLocks && same(result?.device, device)
-      && (result.both || result.kind !== kind) && options.capsLock && options.numLock
-    result = {kind, device, both}
-  }
-  return result === previous ? null : result
+// Only the latest keyboard's confirmed changes may share a card. Timeline
+// decides which of those rows to retain and for how long.
+function presentation(changes, options) {
+  const enabled = changes.filter(c => options[c.kind + "Lock"])
+  if (!enabled.length) return null
+  const {kind, device} = enabled[enabled.length - 1]
+  return {kind, device, keys: enabled.filter(c => same(c.device, device)).map(c => c.kind)}
 }
 
 if (typeof module !== "undefined") module.exports = { same, event, enqueue, reconcile, presentation }

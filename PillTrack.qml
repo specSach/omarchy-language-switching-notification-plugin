@@ -17,6 +17,7 @@ Rectangle {
   readonly property int ms: ready ? duration : 0
   readonly property bool liquid: motion === "liquid"
   readonly property int cellWidth: Math.ceil(Math.max(cellHeight * 1.4, metrics.advanceWidth + cellHeight * 0.54))
+  readonly property int targetWidth: cellWidth * (compact ? 1 : Math.max(1, names.length)) + 2 * inset
   TextMetrics {
     id: metrics
     font.family: Style.font.family

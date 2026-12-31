@@ -64,39 +64,24 @@ PanelWindow {
   // The card morphs inside a stable, click-through layer. No Wayland resize
   // round trip per animation frame and no clipping when the pill stretches.
   implicitWidth: Math.max(1, Math.min(Style.space(560), (screen?.width || 800) - 2 * gapX))
-  implicitHeight: Math.min(Style.space(180), screen?.height || 200)
-  Item {
+  implicitHeight: Math.min(Style.space(250), screen?.height || 260)
+  Local.LayoutIndicator {
     id: card
     readonly property var host: panel.controller
-    readonly property bool moving: panel.opened && panel.progress > 0
-    width: locks.visible ? locks.width : layoutCard.width
-    height: locks.visible ? locks.height : layoutCard.height
-    Local.LayoutIndicator {
-      id: layoutCard
-      visible: !locks.visible
-      options: panel.options
-      mode: panel.mode
-      labels: card.host.codes
-      selection: card.host.selection
-      caption: card.host.translations.t("layout")
-      languageName: card.host.languageName
-      expanded: card.host.expanded
-      streak: card.host.streak
-      caps: card.host.caps
-      num: card.host.num
-      animate: visible && card.moving
-      sequence: card.host.sequence
-      dwell: card.host.duration
-    }
-    Local.LockIndicator {
-      id: locks
-      visible: !!notice
-      options: panel.options
-      translations: card.host.translations
-      notice: card.host.lockCard
-      animate: visible && card.moving
-      sequence: card.host.sequence
-    }
+    options: panel.options
+    mode: panel.mode
+    labels: host.codes
+    selection: host.selection
+    translations: host.translations
+    languageNames: host.languageNames
+    expanded: host.expanded
+    streak: host.streak
+    rows: host.rows
+    caps: rows.includes("caps") ? !!host.lockCard?.device.capsLock : host.caps
+    num: rows.includes("num") ? !!host.lockCard?.device.numLock : host.num
+    animate: panel.opened && panel.progress > 0
+    sequence: host.sequence
+    dwell: host.duration
     opacity: panel.progress
     transformOrigin: panel.rightEdge ? Item.Right : panel.leftEdge ? Item.Left : Item.Center
     scale: (panel.options.motion === "fade" ? 1 : 0.97 + 0.03 * panel.progress) * Math.min(1, parent.width / Math.max(1,width))

@@ -8,6 +8,7 @@ import "." as Local
 import "LayoutModel.js" as Model
 import "Config.js" as Config
 import "Locks.js" as Locks
+import "Timeline.js" as Timeline
 
 Item {
   id: root
@@ -24,7 +25,11 @@ Item {
   property double lastSwitch: 0
   property string lastKey: ""
   property var lockCard: null
-  readonly property string lockKind: lockCard?.kind || ""
+  property var timeline: []
+  readonly property var rows: timeline.map(row => row.kind)
+  readonly property string lockKind: rows.filter(kind => kind !== "layout").pop() || ""
+  property var sourceDevice: null
+  property string lastInput: ""
   readonly property bool caps: !!keyboard?.capsLock
   readonly property bool num: !!keyboard?.numLock
   property var lockQueue: []
@@ -62,13 +67,13 @@ Item {
   readonly property int index: engine ? 0 : keyboard?.active_layout_index || 0
   readonly property int selection: previewing && demoIndex >= 0 ? demoIndex : index
   readonly property var languageKeys: layoutSpec ? Model.keys(layoutSpec).map(key => table[key] || key.split(":")[0].toUpperCase()) : []
-  readonly property string languageName: engine ? String(input.name || engine).slice(0, 40)
-    : strings.t("lang." + languageKeys[selection], codes[selection] || "")
+  readonly property var languageNames: engine ? [String(input.name || engine).slice(0, 40)]
+    : languageKeys.map((key, i) => strings.t("lang." + key, codes[i] || ""))
   readonly property bool locked: !!shell?.sessionLocked
   readonly property string home: (Quickshell.env("XDG_CONFIG_HOME") || Quickshell.env("HOME") + "/.config") + "/omarchy/"
   Local.Preferences { id: store; directory: root.home }
   WatchedFile { id: shellConfig; path: root.home + "shell.json" }
-  Translations { id: strings; directory: Qt.resolvedUrl("i18n") }
+  Local.PluginStrings { id: strings; preference: root.options.uiLanguage }
 
   function reveal(card, preview, demo) {
     const kind = card?.kind || ""
@@ -76,6 +81,9 @@ Item {
     const now = Date.now()
     const key = kind || (codes.join(",") + ":" + index)
     if (!preview && !kind && key === lastKey && now - lastSwitch < 80) return
+    const source = preview ? null : card?.device || keyboard
+    const keep = showing && previewing === !!preview && output === target
+      && (preview || Locks.same(sourceDevice, source))
     output = target
     const active = Hyprland.activeToplevel?.lastIpcObject
     const window = ToplevelManager.activeToplevel
@@ -83,33 +91,49 @@ Item {
     fullscreen = window ? window.fullscreen : !!active?.fullscreen
     const style = preview ? currentOptions.style : Config.profile(currentOptions, app, fullscreen)
     if (style === "hide" && options.activeMonitorOnly) { dismiss(); return }
-    streak = !kind && !preview && !lockKind && now - lastSwitch < 520 ? streak + 1 : 1
+    streak = !kind && !preview && rows[rows.length - 1] === "layout" && now - lastSwitch < 520 ? streak + 1 : 1
     lastSwitch = preview ? 0 : now
     lastKey = key
-    lockCard = card || null
+    if (card) lockCard = card
+    sourceDevice = source
     previewing = !!preview
-    demoIndex = demo === undefined ? -1 : demo
-    expanded = streak > 1 || demoIndex >= 0
+    if (!kind || !keep) demoIndex = demo === undefined ? -1 : demo
     const duration = kind ? currentOptions.lockDuration : Config.timing(currentOptions, style, streak).dwell
-    hide.interval = duration
-    collapse.stop()
-    if (expanded && duration > 500) { collapse.interval = duration - 240; collapse.restart() }
+    timeline = Timeline.update(keep ? timeline : [], card?.keys || [kind || "layout"], now, duration, currentOptions)
+    if (!kind || !rows.includes("layout")) {
+      expanded = !kind && (streak > 1 || demoIndex >= 0)
+      collapse.stop()
+      if (expanded && duration > 500) { collapse.interval = duration - 240; collapse.restart() }
+    }
+    root.duration = Math.max(...timeline.map(row => row.until)) - now
     showing = true
     sequence++
+    schedule(now)
+  }
+  function schedule(now) {
+    hide.interval = Math.max(1, Math.min(...timeline.map(row => row.until)) - now)
     hide.restart()
+  }
+  function expire() {
+    const now = Date.now()
+    const next = Timeline.live(timeline, now)
+    // Keep the last visual snapshot intact while the window fades out.
+    if (!next.length) { dismiss(); return }
+    timeline = next
+    schedule(now)
   }
   function dismiss() { hide.stop(); collapse.stop(); showing = false }
   function preview() { reveal(null, true) }
   function demo() { reveal(null, true, (selection + 1) % Math.max(1, codes.length)) }
   function previewLock(kind) {
     if (kind !== "caps" && kind !== "num") return
-    const previous = showing && previewing ? lockCard : null
+    const previous = showing && previewing && lockKind ? lockCard : null
     const sample = Object.assign({capsLock: false, numLock: false}, previous?.device || {})
     sample[kind + "Lock"] = !sample[kind + "Lock"]
-    reveal({kind, device: sample, both: !!previous && options.combineLocks && (previous.both || previous.kind !== kind)}, true)
+    reveal({kind, device: sample}, true)
   }
-  readonly property int duration: hide.interval
-  Timer { id: hide; onTriggered: root.showing = false }
+  property int duration: 900
+  Timer { id: hide; onTriggered: root.expire() }
   Timer { id: collapse; onTriggered: root.expanded = false }
   onLockedChanged: {
     if (locked) { dismiss(); settingsOpen = false; clearLocks() }
@@ -142,7 +166,8 @@ Item {
         caption: strings.t("layout"), labels: root.codes, selected: root.index, style: root.options.style,
         settings: root.settingsOpen, outputs: root.monitors, error: store.problem, deviceReads: root.reads,
         cacheHits: root.fastHits, caps: root.caps, num: root.num, sequence: root.sequence,
-        lockKind: root.showing ? root.lockKind : "", combined: root.showing && !!root.lockCard?.both,
+        lockKind: root.showing ? root.lockKind : "", combined: root.showing && root.rows.length > 1,
+        rows: root.showing ? root.rows : [], languageName: root.languageNames[root.selection] || "",
         previewing: root.showing && root.previewing })
     }
   }
@@ -175,6 +200,7 @@ Item {
   function lockEvent(data) {
     const input = Locks.event(data)
     if (!input || locked) return
+    if (!input.release) lastInput = input.kind
     lockRetry.stop()
     lockQueue = Locks.enqueue(lockQueue, input)
     refresh()
@@ -207,17 +233,19 @@ Item {
     const first = !initialized
     initialized = true
     if (first && codes.length > 1) warmOutput = target
-    const prior = showing && !previewing && output === target ? lockCard : null
-    const card = locks.changes.length ? Locks.presentation(locks.changes, Config.resolve(store.values, target), prior) : null
+    const opts = locks.changes.length ? Config.resolve(store.values, target) : options
+    const card = locks.changes.length ? Locks.presentation(locks.changes, opts) : null
+    const layoutChanged = (codes.length > 1 || engine) && ((changed && !engine) || (first && options.showOnStartup))
+    // A single devices response can confirm both a layout and one or two locks.
+    if (layoutChanged && lastInput !== "layout") reveal(null)
     if (card) reveal(card)
-    else if (codes.length < 2 && !engine) {
-      if (!lockKind) showing = false
-    } else if ((changed && !engine) || (first && options.showOnStartup)) reveal(null)
+    if (layoutChanged && lastInput === "layout") reveal(null)
   }
   function layoutEvent(parts) {
     const [name, description] = parts
     const slot = devices.findIndex(k => k.name === name)
     if (slot < 0 && knownNames.includes(name)) return
+    lastInput = "layout"
     const k = devices[slot]
     const next = k ? Model.eventIndex(k, description, catalog.descriptions) : -1
     if (next < 0 || query.running || dirty || retry.running) {

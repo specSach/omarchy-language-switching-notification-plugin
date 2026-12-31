@@ -19,14 +19,14 @@ Item {
     WlrLayershell.namespace: "omarchy-keyboard-panel"
     Rectangle {
       anchors.fill: parent
-      LayoutMirroring.enabled: Commons.I18n.rightToLeft
+      LayoutMirroring.enabled: root.controller.translations.rtl
       LayoutMirroring.childrenInherit: true
       color: Util.alpha(Commons.Color.background, 0.47)
       MouseArea { anchors.fill: parent; onClicked: root.controller.settingsOpen = false }
       Local.SettingsPane {
         anchors.centerIn: parent
         width: Math.min(parent.width - Style.space(24), Style.space(620))
-        height: Math.min(parent.height - Style.space(36), Style.space(630))
+        height: Math.min(parent.height - Style.space(36), Style.space(672))
         controller: root.controller
         focus: true
         Keys.onEscapePressed: root.controller.settingsOpen = false

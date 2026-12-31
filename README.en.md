@@ -64,7 +64,7 @@ Presets change a set of appearance and timing options. **Balanced** pairs Dynami
 
 **Materials:** System uses Omarchy's popup surface, Solid makes it opaque, Glass adds translucency, Soft tints the background and Accent uses the highlight color as the background. Glass blur depends on your Hyprland rules. Theme colors, fonts, scale, borders and corner radius follow Omarchy.
 
-**Display language:** change **Setup → Region → Language** to update the settings, caption and language names live. The plugin ships 50 locales. Switching the interface from English to Russian changes `Layout` to `Раскладка`, while `EN` and `RU` stay in keyboard order.
+**Display language:** Russian is the default even on an English desktop. In the first row of the first tab (**Вид → Язык интерфейса**), choose **English** for English, or **System** (Системный) to follow **Setup → Region → Language** across 50 locales. Settings, captions and language names update immediately. Keyboard layouts are unaffected.
 
 ![Classic in Catppuccin and Catppuccin Latte](docs/preview.gif)
 
@@ -77,6 +77,12 @@ With **Only one monitor** enabled, Auto follows the focused screen at the time o
 The bar's reserved space is respected. Overlap avoidance adds room for the dock using Omarchy's sizing rules, recognized edge keyboards and the stock bottom-center OSD. Unrecognized third-party overlays may need manual margins.
 
 ### Motion
+
+![Transitions between Caps Lock, layout and Num Lock](docs/motion-en.gif)
+
+Switch layouts while a lock notification is visible or press a lock key right after a layout change. The same card grows in place, always ordered layout, Caps Lock, Num Lock. The latest change is emphasized. Each row expires independently. Typography reserves space for the widest language name before switching, so the complete name fits even mid-transition.
+
+The **Motion** tab has separate controls for combining layouts with locks, animating rows, resizing the card and fading language names. **Indicators → Combine notifications** controls whether the two lock keys share a card. To try it without changing keyboard state, run `omarchy-shell osd.language_nt previewLock caps`, `omarchy-shell osd.language_nt demo` and `omarchy-shell osd.language_nt previewLock num` in quick succession.
 
 - **Liquid** stretches the leading edge before the trailing edge catches up. **Slide** moves the selection as one piece.
 - **Roll** displays a single code with a vertical transition. **Fade** uses opacity instead of an entrance slide.
@@ -157,6 +163,9 @@ For a single code with a fixed 700 ms timeout:
 | Key | Default | Values |
 |---|---|---|
 | `style` | `dynamic` | `dynamic`, `classic`, `minimal`, `typography`, `micro` |
+| `uiLanguage` | `ru` | `ru`, `en`, `system` (plugin-wide) |
+| `combineLayout`, `rowMotion` | `true` | Group layouts with lock notifications, animate rows |
+| `smoothResize`, `fadeNames` | `true` | Animate width and crossfade language names |
 | `material` | `system` | `system`, `solid`, `glass`, `soft`, `accent` |
 | `size` | `100` | 75–150% |
 | `position` | `bottom-right` | `top-left`, `top`, `top-right`, `left`, `center`, `right`, `bottom-left`, `bottom`, `bottom-right` |
@@ -206,7 +215,7 @@ omarchy-shell osd.language_nt refresh           # read devices again
 omarchy-shell osd.language_nt status | jq       # diagnostics
 ```
 
-`selected` is zero-based. `labels` lists codes before aliases. `cacheHits` counts recognized events, `deviceReads` counts device queries, `sequence` counts shows and `error` reports configuration issues. Counters belong to this plugin only. `caps` and `num` are the latest readings from the selected keyboard. `lockKind` identifies the highlighted key, `combined` indicates two rows and `previewing` identifies a demo.
+`selected` is zero-based. `labels` lists codes before aliases. `cacheHits` counts recognized events, `deviceReads` counts device queries, `sequence` counts shows and `error` reports configuration issues. Counters belong to this plugin only. `caps` and `num` are the latest readings from the selected keyboard. `lockKind` identifies the most recent visible lock key, `combined` indicates multiple rows, `rows` lists them oldest first and `previewing` identifies a demo.
 
 - **Target not found:** check `omarchy plugin list` and enable the plugin. If the status fields still look like the old version after updating, restart the shell.
 - **Preview works but switches are silent:** check layouts, `profiles`, game and fullscreen rules. Try `refresh` after changing keyboards.
