@@ -39,6 +39,7 @@ def access():
     pending = None
 
     focused = None
+    motion = False
 
     def rectangle(source, offset, coord):
         try:
@@ -52,9 +53,9 @@ def access():
             pass
         return {}
 
-    def report(source, ticket=0):
+    def report(source, ticket=0, moved=False):
         nonlocal last_mode
-        info = {"ticket": ticket}
+        info = {"ticket": ticket, "moved": moved}
         try:
             if not source or not source.get_state_set().contains(Atspi.StateType.FOCUSED):
                 return
@@ -67,7 +68,7 @@ def access():
             if mode in ("true", "false") and mode != last_mode:
                 info["overwrite"] = mode == "true"
                 last_mode = mode
-            if ticket and "Text" in source.get_interfaces():
+            if (ticket or moved) and "Text" in source.get_interfaces():
                 offset = source.get_caret_offset()
                 if offset >= 0:
                     info.update(rectangle(source, offset, Atspi.CoordType.SCREEN))
@@ -84,13 +85,19 @@ def access():
         return False
 
     def request(stream, condition):
+        nonlocal motion
         line = os.read(stream.fileno(), 4096)
         if not line:
             loop.quit()
             return False
         # A burst of layout changes only needs the newest request.
-        ticket = line.splitlines()[-1]
-        if ticket.isdigit():
+        ticket = None
+        for value in line.splitlines():
+            if value.startswith(b"motion:"):
+                motion = value == b"motion:on"
+            elif value.isdigit():
+                ticket = value
+        if ticket:
             report(focused, int(ticket))
         return True
 
@@ -108,11 +115,8 @@ def access():
         else:
             focused = e.source
             if "text-caret-moved" in e.type:
-                try:
-                    if focused.get_role() != Atspi.Role.PASSWORD_TEXT:
-                        emit(moved=True, pid=focused.get_process_id())
-                except (GLib.Error, RuntimeError):
-                    pass
+                if motion:
+                    report(focused, moved=True)
             else:
                 pending = GLib.timeout_add(24, delayed)
 

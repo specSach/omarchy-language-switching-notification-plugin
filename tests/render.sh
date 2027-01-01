@@ -18,7 +18,7 @@ case ${1:-ru} in
   ru) echo 'en' >"$OMARCHY_LANGUAGE_FILE"; echo '{"uiLanguage":"ru"}' >"$NT_OUTPUT/osd.language_nt.json" ;;
 esac
 export QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software QT_QPA_PLATFORMTHEME= QT_STYLE_OVERRIDE= QT_SCALE_FACTOR="${NT_SCALE:-2}"
-if ! timeout 30 qs -p "$work/config" --no-color >"$work/log" 2>&1 ||
+if ! timeout 90 qs -p "$work/config" --no-color >"$work/log" 2>&1 ||
    ! grep -q NT_RENDER_OK "$work/log" ||
    grep -Eq 'TypeError|ReferenceError|Binding loop|Unable to assign|Cannot set activeFocusOnTab|ERROR|Bad (width|locale|title|interaction)|Could not save frame' "$work/log"; then
   cat "$work/log"

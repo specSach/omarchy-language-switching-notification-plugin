@@ -38,6 +38,10 @@ Item {
   readonly property bool caretEnabled: needsCaret(options)
     || [options.screens,options.profiles,options.workspaces,options.languages].some(m => Object.values(m).some(needsCaret))
   readonly property bool accessEnabled: !host.locked && (options.insertMode || caretEnabled)
+  readonly property bool watchMotion: access.running && !host.locked && !host.settingsOpen &&
+    (host.showing && !host.previewing && (host.currentOptions.hideOnType || host.currentOptions.miniEnabled) ||
+      host.liveOptions.miniEnabled && host.liveOptions.miniTyping && !host.liveOptions.miniHide)
+  onWatchMotionChanged: if (access.running) access.write(watchMotion ? "motion:on\n" : "motion:off\n")
   Process {
     running: sensors.caretEnabled && !sensors.host.locked
     command: ["bash",sensors.helper.replace(/position\.py$/,"caret.sh"),"load"]
@@ -54,7 +58,9 @@ Item {
     generation++
     deadline.stop()
     moved = false
-    window = Hyprland.activeToplevel?.lastIpcObject || null
+    window = host.automation.window
+    if (views.some(o => o.placement === "window" || o.smartSide || o.placement === "adaptive"))
+      host.automation.refreshWindow()
     needCaret = views.some(needsCaret)
     follow = views.some(o => o.placement === "pointer" && o.followPointer)
     const needPointer = views.some(o => o.placement === "pointer" || o.avoidPointer)
@@ -81,7 +87,11 @@ Item {
     deadline.stop()
     sampledAt = Date.now()
     // Keep an already visible card in place if a repeat query times out.
-    if (sampledPointer || firstFrame) pointer = sampledPointer
+    if (sampledPointer || firstFrame) {
+      previousPointer = Date.now()-lastPointerAt < 400 ? pointer : null
+      pointer = sampledPointer
+      lastPointerAt = Date.now()
+    }
     if (needCaret) {
       caret = sampledCaret || (!waitingAccess && accessible?.ticket === generation ? accessible : null)
       caretSource = sampledCaret ? "Wayland" : caret ? "AT-SPI" : "unavailable"
@@ -92,6 +102,7 @@ Item {
     pending = false
     firstFrame = false
   }
+  property double lastPointerAt:0
   function cancel() {
     generation++
     deadline.stop()
@@ -147,13 +158,21 @@ Item {
     stdout: SplitParser {
       onRead: data => {
         const info = sensors.parse(data)
+        if (info.privateField) { sensors.recent = null; sensors.caret = null }
         if (info.moved) {
-          if (info.pid === Hyprland.activeToplevel?.lastIpcObject?.pid) sensors.activity()
+          if (info.privateField) return
+          const win = sensors.host.automation.window
+          if (sensors.watchMotion && info.pid === win?.pid) {
+            if (sensors.caretSource === "AT-SPI" && sensors.host.showing && !sensors.pending) {
+              const next = Anchors.fromAccess(info,win)
+              if (next) sensors.caret = next
+            }
+            sensors.activity()
+          }
           return
         }
         if (info.ticket && info.ticket !== sensors.generation) return
-        const win = Hyprland.activeToplevel?.lastIpcObject
-        if (info.privateField) sensors.recent = null
+        const win = sensors.host.automation.window
         if (info.ticket && sensors.pending && sensors.waitingAccess) {
           const point = Anchors.fromAccess(info,win)
           sensors.accessible = point ? Object.assign({},point,{ticket:info.ticket}) : null
@@ -193,6 +212,13 @@ Item {
     caret = null
   }
   Connections { target: Hyprland; function onActiveToplevelChanged() { sensors.forget() } }
+  Connections {
+    target:sensors.host.automation
+    function onWindowChanged() {
+      if (sensors.host.showing && sensors.window?.address === sensors.host.automation.window?.address)
+        sensors.window = sensors.host.automation.window
+    }
+  }
   onAccessEnabledChanged: if (!accessEnabled) forget()
   function play(kind, on, test) {
     const o = test ? options : host.currentOptions

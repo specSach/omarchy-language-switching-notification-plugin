@@ -15,7 +15,7 @@ Item {
   readonly property var layouts: [...new Set((host.layout || "us,ru").split(",").concat(["us","ru"]))]
   function start(capture) {
     if (active || host.locked || !host.options.convertEnabled) return
-    const pid = capture ? Hyprland.activeToplevel?.lastIpcObject?.pid || 0 : 0
+    const pid = capture ? host.automation.window?.pid || 0 : 0
     const helper = decodeURIComponent(Qt.resolvedUrl("helpers/convert.py").toString().replace(/^file:\/\//,""))
     worker.command = ["python3","-I",helper,String(pid)]
     waiting = true

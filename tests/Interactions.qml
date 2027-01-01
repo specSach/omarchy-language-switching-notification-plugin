@@ -394,6 +394,30 @@ Item {
       panel.prefs.apply(snapshot,true)
       break
     case 78:
+      panel.navigate("gallery")
+      check(Object.keys(named(panel,"galleryView").items).length >= 5,"bundled gallery")
+      named(panel,"galleryView").run("encode")
+      break
+    case 82:
+      check(named(panel,"galleryView").status === "copied","export share code")
+      named(panel,"galleryView").run("decode")
+      break
+    case 86:
+      check(named(panel,"galleryView").items.OSD_nt?.style === panel.opts.style,"import share code")
+      panel.navigate("designer")
+      panel.write({parts:["symbol","code","title"],designer:true})
+      break
+    case 87: {
+      const tile = named(panel,"part.symbol")
+      events.mousePress(tile,15,12,Qt.LeftButton,0,0)
+      events.mouseMove(tile,tile.width+15,12,0,Qt.LeftButton,0)
+      events.mouseRelease(tile,15,12,Qt.LeftButton,0,0)
+      check(panel.opts.parts.join(",")==="code,symbol,title","designer reorder")
+      panel.navigate("")
+      panel.prefs.apply(snapshot,true)
+      break
+    }
+    case 90:
       return true
     }
     return false

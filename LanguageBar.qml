@@ -15,12 +15,13 @@ BarWidget {
   readonly property string mode: opts?.barStyle || "standard"
   readonly property string locks: ((opts?.barCaps || mode === "withLocks") && host?.caps ? " ⇪" : "")
     + ((opts?.barNum || mode === "withLocks") && host?.num ? " 123" : "")
-  readonly property string caption: !code ? "" : mode === "fullName" ? name : mode === "allCodes"
+  readonly property string caption: !host || !opts || !code ? "" : mode === "fullName" ? name : mode === "allCodes"
     ? host.codes.map((v,i) => i === host.index ? "["+v+"]" : v).join(" ") : opts.aliases[code] || code
   readonly property color ink: opts?.barColors && (opts.barTints[code] || opts.colors[code])
     ? opts.barTints[code] || opts.colors[code] : (bar?.barForeground || Commons.Color.foreground)
   readonly property bool stock: !!opts?.barStock && stockLoader.status === Loader.Ready
-  visible: stock ? stockLoader.item.visible : !!code && (opts.barSingle || host.codes.length > 1 || (host.input.methods || []).length > 1 || !!host.engine)
+  visible: stock ? !!stockLoader.item?.visible : !!host && !!opts && !!code &&
+    (opts.barSingle || host.codes.length > 1 || (host.input.methods || []).length > 1 || !!host.engine)
   implicitWidth: stock ? stockLoader.item.implicitWidth : button.implicitWidth
   implicitHeight: stock ? stockLoader.item.implicitHeight : button.implicitHeight
   Loader {

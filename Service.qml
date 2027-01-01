@@ -67,7 +67,7 @@ Item {
     : options.monitor && monitors.includes(options.monitor) ? options.monitor : activeOutput
   readonly property var currentOptions: forOutput(output)
   readonly property var sensors: sources
-  readonly property var activeApp: ToplevelManager.activeToplevel?.appId || Hyprland.activeToplevel?.lastIpcObject?.class || ""
+  readonly property var activeApp: ToplevelManager.activeToplevel?.appId || rules.window?.class || ""
   readonly property var applications: settingsOpen ? [...new Set(ToplevelManager.toplevels.values.map(w => w.appId)
     .filter(id => id && /^[\w. :+-]{1,100}$/.test(id) && !(id in Object.prototype)).map(id => id.toLowerCase()))].sort() : []
   readonly property var automation: rules
@@ -201,7 +201,7 @@ Item {
     const key = kind || (codes.join(",") + ":" + index)
     if (!typing && !preview && !kind && key === lastKey && now - lastSwitch < 80) return
     if (!preview && !typing && scope !== "warning") {
-      for (const k of card?.keys || [kind || "layout"]) rules.event(k)
+      if (!kind && scope !== "startup") rules.event("layout")
       if (rules.policy.style === "hide" || (kind && rules.policy.essentials)) return
     }
     const source = preview ? null : card?.device || keyboard
@@ -210,7 +210,7 @@ Item {
     typingPreview = typing
     output = !preview && rules.policy.other ? monitors.find(n => n !== activeOutput) || "" : target
     if (!output) { dismiss(); return }
-    const active = Hyprland.activeToplevel?.lastIpcObject
+    const active = rules.window
     const window = ToplevelManager.activeToplevel
     app = activeApp || active?.initialClass || ""
     fullscreen = window ? window.fullscreen : !!active?.fullscreen
@@ -304,7 +304,7 @@ Item {
     }
     function status(): string {
       return JSON.stringify({ visible: root.showing && root.views.some(v => v.active &&
-          (!sources.firstFrame || !["pointer","caret"].includes(root.forOutput(v.name).placement)) &&
+          (!sources.firstFrame || !["pointer","caret","adaptive"].includes(root.forOutput(v.name).placement) && !root.forOutput(v.name).miniEnabled) &&
           sources.placement(root.forOutput(v.name)) !== "hide"), language: strings.language, version:Releases.current,
         updateAvailable:updater.available, latest:updater.latest, updateError:updater.problem,
         bar:rules.widgetReady, recording:rules.recording,dnd:rules.dnd, mini:root.liveOptions.miniEnabled,
@@ -373,6 +373,7 @@ Item {
     const changed = Model.change(previous, next, pending)
     pending = []
     const locks = Locks.reconcile(previous, next, lockQueue)
+    for (const change of locks.changes) rules.event(change.kind)
     lockQueue = locks.pending
     lockRetry.stop()
     if (lockQueue.length) {
@@ -390,9 +391,9 @@ Item {
     const card = locks.changes.length ? Locks.presentation(locks.changes, opts) : null
     const layoutChanged = (codes.length > 1 || engine) && ((changed && !engine) || (first && options.showOnStartup))
     // A single devices response can confirm both a layout and one or two locks.
-    if (layoutChanged && lastInput !== "layout") reveal(null)
+    if (layoutChanged && lastInput !== "layout") reveal(null,false,undefined,first ? "startup" : "")
     if (card) reveal(card)
-    if (layoutChanged && lastInput === "layout") reveal(null)
+    if (layoutChanged && lastInput === "layout") reveal(null,false,undefined,first ? "startup" : "")
   }
   function layoutEvent(parts) {
     const [name, description] = parts

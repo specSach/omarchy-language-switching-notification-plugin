@@ -4,11 +4,11 @@
 
 I switch between English and Russian throughout the day. I wanted to see the result as I typed, without looking up at the bar. This Omarchy Shell plugin shows a small, click-through keyboard indicator at the bottom right of the focused monitor.
 
-![Eleven styles showing English and Russian keyboard layouts](docs/styles-en.gif)
+![Nineteen styles showing English and Russian keyboard layouts](docs/styles-en.gif)
 
-The animation compares all 11 styles. On the desktop you get a single card. Switching again updates it in place, without stealing focus or adding entries to notification history.
+The animation compares all 19 styles. Switching again updates the card in place, without stealing focus or adding entries to notification history.
 
-**New in 2.1:** [release history and updates](#updates) in Settings, first-frame pointer placement and [Wayland text caret support](#caret).
+**New in 3.0:** [bar widget, layout memory, designer and gallery](#v3). The mini caret tag is off by default.
 
 <a id="install"></a>
 ## Install
@@ -38,6 +38,46 @@ omarchy plugin enable osd.language_nt
 omarchy plugin list
 omarchy plugin remove osd.language_nt
 ```
+
+<a id="v3"></a>
+## Using 3.0
+
+**Bar.** Enabling the plugin replaces `omarchy.keyboard-layout` in place. Disabling or removing it through Omarchy restores the built-in widget. The default section is `centerEnd` if no widget was present. Restart the shell after upgrading from 2.x: the service backs up the old preferences as `osd.language_nt.before-v3.json` and runs `omarchy plugin enable osd.language_nt` once.
+
+Left-click for the next layout, right-click for Settings, scroll either way. Configure actions, text size, icons, locks, single-layout visibility and colors in **Bar**. The stock option loads Omarchy’s original component in the same slot while the OSD stays active.
+
+<img src="docs/bar-en.png" width="740" alt="Bar widget settings">
+
+**Behavior.** XKB memory is off by default. Per-app mode stores up to 200 app class and layout code pairs locally. Window memory lasts until a window closes. Under **Applications**, set a layout on focus, warn on mismatch or exclude an app from memory. You can still switch manually. External Fcitx engines are not forced to change groups. Override order: global → theme → screen → workspace → application → layout.
+
+```json
+{
+  "memory": "application",
+  "profiles": {
+    "foot": {"preference": "force", "preferred": "EN"},
+    "firefox": {"preference": "warn", "preferred": "RU"},
+    "gamescope": {"preference": "exclude"}
+  },
+  "workspaces": {"2": {"placement": "window", "position": "top"}},
+  "languages": {"RU": {"style": "island", "displayDuration": 1200, "languageSound": "pop"}}
+}
+```
+
+Enable **Sounds** for per-layout effects. Persistent Caps Lock requires [lock events](#integration). Use **Streaming and presentation** manually for OBS or automatically for Omarchy recordings. Other monitor hides the OSD on a single screen. System DND can mute, hide, use Micro, keep only layout notifications or leave behavior unchanged.
+
+**Position.** Window uses the active window bounds. Context aware tries the text caret, pointer and grid in order, preferring the grid in fullscreen. Automatic side selection considers available space. **Indicators → Caret tag** adds a tag, dot, line or capsule only when [caret geometry](#caret) is available. If absent, the main OSD follows its fallback. Hide on typing uses caret movement, including arrow keys. To trigger the tag while typing, turn off hiding and enable AT-SPI movement events.
+
+**Appearance.** Reorder designer elements by dragging or using the arrow keys. Compare shows two variants and saves only on Apply. The motion editor offers six character effects and five countdown styles. Star a setting in `Ctrl+F` to pin it. First launch without a settings file offers a skippable wizard.
+
+**Gallery.** Six designs ship offline. Fetch from GitHub requests [gallery.json](gallery.json) from `raw.githubusercontent.com` on demand. Preview a preset, save it or confirm replacing an existing entry. Copy code shares the current design as an `NT3.` code. Paste code previews it locally. Only validated JSON designs are accepted. Profiles, statistics and global preferences are excluded.
+
+<img src="docs/gallery-en.png" width="740" alt="Gallery with preset preview and installation">
+
+**Correct text.** Enable correction in **Tools**. Select up to 8192 characters and invoke `omarchy-shell osd.language_nt convert` with the field focused, e.g. through a custom binding. Pick a pair of layouts and preview. AT-SPI editable fields support replacement and undo until you leave the page. Password fields are skipped. Conversion maps physical key positions in base layouts using `libxkbcommon`. For unsupported applications, paste text manually. Only copying the result changes your clipboard. Text is never saved.
+
+**Tools.** Under `~/.local/state/omarchy/osd.language_nt.*.json`, `history` keeps up to 20 saves, `memory` stores app preferences and optional `statistics` tracks switches and unlocked layout time, including idle time, for the last 31 days. History and statistics can be disabled or cleared. Click a history entry to restore it, `Ctrl+Z` to undo.
+
+Use **Diagnostics** to check dependencies or rebuild the Wayland module. Rollback to `v2.1.0` checks a clean `main`, the current tag, a pinned previous commit and JSON compatibility with Node.js. Settings specific to 3.0 stop the rollback before any changes. Successful rollback backs up `.before-rollback.json`, restores the stock widget and enables the 2.1 service. Restart the shell after changing versions.
 
 <a id="settings"></a>
 ## Settings
@@ -102,6 +142,10 @@ Use **Colors and sizing** to adjust text, icons, padding and corner radius. Enab
 | Dot | Color alone. Use per-layout colors if your theme has similar accents. |
 | Terminal | A prompt such as `> layout: EN_`. |
 | Split | Rectangular code badge next to the language name. |
+| Island / Floating Text | Expanding capsule or unframed text. |
+| Edge / Ring | Vertical accent or circular frame. |
+| Stack / HUD | Vertical list or bracketed code. |
+| Cursor Tag / Keyboard Mini | Code with a caret or a single outlined key. |
 
 Presets change a set of appearance and timing options. **Balanced** pairs Dynamic with Liquid, **Subtle** pairs Minimal with Slide, **Focus** pairs Micro with Roll and **Original** pairs Classic with Slide. They preserve your placement, profiles and custom codes.
 
@@ -255,8 +299,8 @@ Free placement with a top-right exclusion zone and a terminal override:
 
 | Key | Default | Values |
 |---|---|---|
-| `style` | `dynamic` | `dynamic`, `classic`, `minimal`, `typography`, `micro`, `keycap`, `underline`, `status`, `dot`, `terminal`, `split` |
-| `placement`, `freeX`, `freeY` | `grid`, `50`, `50` | `grid`, `free`, `pointer`, `caret`; 0–100%, four decimal places |
+| `style` | `dynamic` | `dynamic`, `classic`, `minimal`, `typography`, `micro`, `keycap`, `underline`, `status`, `dot`, `terminal`, `split`, `island`, `floatingText`, `edge`, `ring`, `stack`, `hud`, `cursorTag`, `keyboardMini` |
+| `placement`, `freeX`, `freeY` | `grid`, `50`, `50` | `grid`, `free`, `pointer`, `caret`, `adaptive`, `window`; 0–100%, four decimal places |
 | `snap`, `respectBar`, `avoidDock`, `avoidOsd` | `true` | Guides and system panel clearance |
 | `followPointer`, `avoidPointer`, `avoidNotices` | `false` | Follow the pointer, avoid pointer or notifications |
 | `caretFallback` | `pointer` | `pointer`, `recent`, `grid`, `free`, `hide` |
@@ -318,6 +362,7 @@ In the **⋯** menu, **Export settings** overwrites `~/.config/omarchy/osd.langu
 
 ```sh
 omarchy-shell osd.language_nt settings          # open settings
+omarchy-shell osd.language_nt convert           # correct selection if enabled
 omarchy-shell osd.language_nt preview           # show the actual layout
 omarchy-shell osd.language_nt demo              # demonstrate the next code
 omarchy-shell osd.language_nt previewLock caps  # Caps Lock example

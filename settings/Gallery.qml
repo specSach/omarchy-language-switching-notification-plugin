@@ -7,6 +7,7 @@ import "../Config.js" as Config
 
 Column {
   id: gallery
+  objectName:"galleryView"
   required property var panel
   property string status:""
   property string operation:""

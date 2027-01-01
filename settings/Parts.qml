@@ -19,6 +19,7 @@ Column {
       model:editor.parts
       Rectangle {
         id: tile
+        objectName:"part."+modelData
         required property int index
         required property string modelData
         width:parent.width/editor.parts.length; height:editor.panel.rowHeight
@@ -34,6 +35,7 @@ Column {
         MouseArea {
           id:drag
           anchors.fill:parent
+          preventStealing:true
           cursorShape:pressed ? Qt.ClosedHandCursor : Qt.OpenHandCursor
           property real start:0
           property real dx:0
@@ -57,7 +59,7 @@ Column {
         required property string modelData
         selected:editor.parts.includes(modelData)
         text:(selected ? "− " : "+ ")+editor.panel.t(modelData)
-        enabled:!selected || editor.parts.length > 1
+        enabled:!selected || editor.parts.some(k => k !== modelData && k !== "locks")
         onClicked:editor.panel.write({designer:true,parts:selected ? editor.parts.filter(k => k !== modelData) : editor.parts.concat(modelData)})
       }
     }

@@ -91,7 +91,7 @@ function clean(raw, errors, nested) {
     const value = raw[k]
     if (nested && globals.includes(k) && !(nested === "screens" && ["activeMonitorOnly","showOnStartup"].includes(k))) errors.push(k)
     else if (k === "favorites" && Array.isArray(value) && value.length <= 64 && value.every(v => typeof v === "string" && /^[a-zA-Z0-9.]{1,60}$/.test(v))) out[k] = [...new Set(value)]
-    else if (k === "parts" && Array.isArray(value) && value.length && value.length <= pieces.length && new Set(value).size === value.length && value.every(v => pieces.includes(v))) out[k] = value
+    else if (k === "parts" && Array.isArray(value) && value.some(v => v !== "locks") && value.length <= pieces.length && new Set(value).size === value.length && value.every(v => pieces.includes(v))) out[k] = value
     else if (k === "preferred" && nested === "profiles" && typeof value === "string" && /^[a-zA-Z0-9_-]{1,12}$/.test(value)) out[k] = value.toUpperCase()
     else if ((k === "preference" && nested !== "profiles") || (k === "languageSound" && nested !== "languages")) errors.push(k)
     else if (paints.includes(k) && typeof value === "string" && /^#[\da-f]{6}$/i.test(value)) out[k] = value

@@ -15,7 +15,7 @@ jobs:
     runs-on: ubuntu-latest
     container: archlinux:base
     steps:
-      - run: pacman -Syu --noconfirm --needed git quickshell qt6-declarative ttf-jetbrains-mono-nerd
+      - run: pacman -Syu --noconfirm --needed git python quickshell qt6-declarative ttf-jetbrains-mono-nerd
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
