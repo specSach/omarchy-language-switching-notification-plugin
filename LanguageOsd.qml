@@ -19,10 +19,12 @@ PanelWindow {
   readonly property string placement: controller.sensors.placement(options)
   readonly property bool waiting: controller.sensors.firstFrame && (["pointer","caret","adaptive"].includes(options.placement) || options.miniEnabled)
   readonly property var caretPoint: localPoint(controller.sensors.caret)
-  readonly property bool mini: options.miniEnabled && !!caretPoint && visibleRows.includes("layout") && !controller.automation.policy.other
+  readonly property bool collapsed: !!view?.tag && visibleRows.includes("layout")
+  readonly property bool mini: (options.miniEnabled || collapsed) && !!caretPoint && visibleRows.includes("layout") && !controller.automation.policy.other
   readonly property bool onlyMini: controller.typingPreview || (mini && options.miniReplace && visibleRows.length === 1)
   readonly property bool opened: requested && !waiting && placement !== "hide" && mode !== "hide" && visibleRows.length > 0
-  readonly property bool floating: options.miniEnabled || options.placement !== "grid" || options.zones.length > 0 || options.avoidPointer || options.avoidNotices
+  readonly property bool floating: options.miniEnabled || (options.hideOnType && options.typingEffect === "collapseTag")
+    || options.placement !== "grid" || options.zones.length > 0 || options.avoidPointer || options.avoidNotices
   readonly property var reserved: options.respectBar && screen ? Hyprland.monitorFor(screen)?.lastIpcObject?.reserved || [0,0,0,0] : [0,0,0,0]
   readonly property string position: options.position
   readonly property bool topEdge: position.startsWith("top")
@@ -75,9 +77,11 @@ PanelWindow {
   }
   function animate() {
     motion.stop()
-    effect = opened ? options.enterEffect : options.exitEffect
+    const typingExit = !opened && controller.viewFor(screen?.name || "")?.typingExit
+    effect = opened ? options.enterEffect : typingExit ? "fade" : options.exitEffect
     const enter = controller.lockKind ? Math.min(160, options.animationIn) : options.animationIn
-    const duration = options.animationsEnabled && !Style.reduceMotion ? Style.duration(opened ? enter : options.animationOut) : 0
+    const exit = typingExit ? (typingExit === "quickFade" ? 60 : 0) : options.animationOut
+    const duration = options.animationsEnabled && !Style.reduceMotion ? Style.duration(opened ? enter : exit) : 0
     if (!duration) { progress = opened ? 1 : 0; return }
     motion.duration = duration
     motion.to = opened ? 1 : 0
@@ -115,18 +119,19 @@ PanelWindow {
   implicitHeight: Math.min(Style.space(250), screen?.height || 260)
   Local.LayoutIndicator {
     id: card
-    visible: !panel.onlyMini
+    visible: !panel.onlyMini && rows.length > 0
     warning: !host.previewing && hasLayout ? host.automation.warning : ""
     readonly property var host: panel.controller
     options: panel.options
     mode: panel.mode
+    layoutExit: panel.collapsed ? "instant" : panel.view?.layoutExit || ""
     labels: host.codes
     selection: host.selection
     translations: host.translations
     languageNames: host.languageNames
     expanded: !!panel.view?.expanded
     streak: host.streak
-    rows: panel.visibleRows
+    rows: panel.collapsed ? panel.visibleRows.filter(k => k !== "layout") : panel.visibleRows
     caps: rows.includes("caps") ? !!host.lockCard?.device.capsLock : host.caps
     num: rows.includes("num") ? !!host.lockCard?.device.numLock : host.num
     animate: panel.opened && panel.progress > 0
@@ -146,7 +151,8 @@ PanelWindow {
     }) : Placement.place(options,parent.width,parent.height,width*fit,height*fit,
       panel.localPoint(host.sensors.pointer),panel.localPoint(panel.placement === "recent" ? host.sensors.recent : host.sensors.caret),
       panel.blocks,Style.fontScale,panel.placement === "recent" ? "caret" : panel.placement,
-      Anchors.windowBox(host.sensors.window,panel.screen,panel.reserved),panel.localPoint(host.sensors.previousPointer))
+      Anchors.windowBox(host.sensors.window,panel.screen,panel.reserved),
+      panel.localPoint(panel.placement === "caret" ? host.sensors.previousCaret : host.sensors.previousPointer))
     property real px: point.x
     property real py: point.y
     component Glide: NumberAnimation {
@@ -160,7 +166,7 @@ PanelWindow {
     y: Math.round(py + height*(fit-scale)/2 + offset*(direction === "up" ? -1 : direction === "down" ? 1 : 0))
   }
   Loader {
-    active: panel.mini && panel.visible && !(panel.options.miniHide && panel.controller.sensors.moved)
+    active: panel.mini && panel.visible && (panel.collapsed || !(panel.options.miniHide && panel.controller.sensors.moved))
     opacity: panel.progress
     sourceComponent: Local.MiniTag {
       options: panel.options

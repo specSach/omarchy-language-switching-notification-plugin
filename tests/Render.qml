@@ -243,7 +243,7 @@ ShellRoot {
       target.grabToImage(image => {
         const path = root.out + "/" + String(root.frame).padStart(2, "0") + ".png"
         if (!image.saveToFile(path)) console.error("Could not save frame", path)
-        if ([103,104,108,113,134].includes(root.frame)) interactions.capture(path)
+        if ([103,104,108,113,134,195].includes(root.frame)) interactions.capture(path)
         ++root.frame
         if (root.frame >= 103 && interactions.step(root.frame - 103)) {
           console.log("NT_RENDER_OK"); Qt.quit(); return

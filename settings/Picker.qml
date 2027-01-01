@@ -25,7 +25,7 @@ Controls.Popup {
   modal: true
   dim: false
   padding: Style.space(5)
-  width: Math.min(panel.width - panel.pad * 2, Style.space(styles ? 344 : presets ? 374 : 234))
+  width: Math.min(panel.width - panel.pad * 2, Style.space(styles ? 344 : presets ? 374 : 268))
   height: Math.min(panel.height - panel.pad * 2, cell * Math.min(values.length,styles ? 5 : 7) + 2 * padding)
   function show(item, key) {
     trigger = item

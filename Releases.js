@@ -1,6 +1,12 @@
 // Offline release notes: [category, Russian, English]. Dates are UTC.
 const repo = "https://github.com/specSach/omarchy-language-switching-notification-plugin"
 const releases = [
+  {version:"3.1.0",date:"2027-01-01",notes:[
+    ["added","Курсор и ввод: мгновенное скрытие, затухание или метка. Проверь результат в тестовом поле.","Cursor and typing: hide instantly, fade or shrink to a tag. Try it in the sample field."],
+    ["added","Быстрые настройки, справка F1, поиск по смыслу и список изменённых значений.","Quick setup, F1 help, search by intent and a list of changes."],
+    ["improved","Диагностика показывает доступные события ввода и источники переопределений.","Diagnostics show observed input events and active overrides."],
+    ["fixed","При начале печати Caps Lock и Num Lock сохраняют свои таймеры.","Caps and Num retain their timers when typing starts."]
+  ]},
   {version:"3.0.0",date:"2027-01-01",notes:[
     ["added","Виджет раскладки заменяет штатный в той же позиции. ПКМ открывает настройки.","A layout widget replaces the stock one in place. Right-click for Settings."],
     ["added","Память раскладки, профили рабочих пространств и мини-индикатор у курсора включаются по желанию.","Opt into layout memory, workspace profiles and a tiny caret tag."],

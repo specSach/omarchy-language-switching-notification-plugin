@@ -201,7 +201,7 @@ Column {
       onClicked: Qt.openUrlExternally(library.repo+"/blob/main/README"+(library.opts.settingsLanguage === "ru" ? "" : ".en")+".md")
     }
     Link { icon: "󰊤"; text: "GitHub · specSach"; onClicked: Qt.openUrlExternally(library.repo) }
-    Note { text: "Ctrl+F · "+library.panel.t("search")+"    Ctrl+Z · "+library.panel.t("undo")+"    Ctrl+Shift+Z · "+library.panel.t("redo")+"\n"+library.panel.t("resetHint") }
+    Note { text: "Ctrl+F · "+library.panel.t("search")+"    Ctrl+Z · "+library.panel.t("undo")+"    Ctrl+Shift+Z · "+library.panel.t("redo")+"\n"+library.panel.t(library.opts.rightClick === "contextMenu" ? "contextHint" : "resetHint") }
   }
   function report() {
     const c = panel.controller

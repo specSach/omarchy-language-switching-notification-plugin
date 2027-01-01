@@ -30,7 +30,7 @@ Item {
         height: Math.min(parent.height - Style.space(36), Style.space(600))
         controller: root.controller
         focus: true
-        onCloseRequested: fadeOut.start()
+        onCloseRequested: { pane.saveRoute(); fadeOut.start() }
         NumberAnimation on opacity {
           from: 0; to: 1; duration: Style.duration(180); easing.type: Easing.OutCubic
         }

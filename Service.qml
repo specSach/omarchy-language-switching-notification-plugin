@@ -85,10 +85,22 @@ Item {
     return base === "hide" ? base : rules.policy.style || base
   }
   function tryOptions(patch) { previewPatch = patch; reveal(null,true,undefined,"sample") }
-  function typing() {
+  function typing(edited) {
     if (locked || settingsOpen || previewing && showing) return
-    if (showing && currentOptions.hideOnType && rows.includes("layout")) { dismiss(); return }
-    if (liveOptions.miniEnabled && liveOptions.miniTyping && !liveOptions.miniHide && !showing)
+    if (showing) {
+      if (typingPreview) return
+      const now = Date.now()
+      const next = views.map(v => Timeline.typing(v,forOutput(v.name),edited,
+        !!sources.caret && v.name === activeOutput && !rules.policy.other,now))
+      if (next.some((v,i) => v !== views[i])) {
+        views = next
+        if (primary) schedule(now)
+        else dismiss()
+      }
+      return
+    }
+    if (liveOptions.miniEnabled && liveOptions.miniTyping && !liveOptions.miniHide && !liveOptions.hideOnType
+        && (edited || liveOptions.typingTrigger !== "edits") && !rules.policy.other && rules.policy.style !== "hide")
       reveal(null,false,undefined,"typing")
   }
   function sound(kind, on) { sources.play(kind,on,true) }
@@ -309,6 +321,7 @@ Item {
         updateAvailable:updater.available, latest:updater.latest, updateError:updater.problem,
         bar:rules.widgetReady, recording:rules.recording,dnd:rules.dnd, mini:root.liveOptions.miniEnabled,
         caretSource:sources.caretSource, fallbackReason:sources.lastFallback, bridge:sources.bridge, access:sources.listening,
+        hideOnType:root.liveOptions.hideOnType,typingEffect:root.liveOptions.typingEffect,typingTrigger:root.liveOptions.typingTrigger,
         effectivePlacement:sources.placement(root.currentOptions),
         placement: root.currentOptions.placement, caretAvailable: !!sources.caret, theme: root.theme,
         settingsLanguage: root.options.settingsLanguage,

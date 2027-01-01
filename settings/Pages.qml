@@ -12,12 +12,127 @@ Loader {
   readonly property var opts: panel.opts
   sourceComponent: !panel.section ? [appearance,positionPage,motion,indicators,behavior][panel.tab]
     : ({designer:designerPage,bar:barPage,mini:miniPage,stream:streamPage,tools:toolsPage,
+        quick:quickPage,cursor:cursorPage,interfacePage:interfacePage,trial:trialPage,changed:changesPage,recentChanges:changesPage,profileList:profilesPage,
         favorites:favoritesPage,compare:comparePage,wizard:comparePage,gallery:galleryPage,
         history:consolePage,stats:consolePage,diagnostics:consolePage,convert:convertPage,
         palette:palettePage,layouts:layoutsPage,avoidance:avoidancePage,zones:zonesPage,
         profile:profilePage,tuning:tuningPage,devices:devicesPage,sounds:soundsPage,news:newsPage})[panel.section] || libraryPage
   Component { id: newsPage; News { panel: pages.panel } }
   Component { id: libraryPage; Library { panel: pages.panel } }
+  Component {
+    id:profilesPage
+    Column {
+      Link { page:"apps" }
+      Link { page:"screens" }
+      Link { page:"workspaces" }
+      Link { page:"languages" }
+      Link { page:"themes" }
+      Link { page:"stream" }
+      Note { text:pages.panel.t("activeRules"); font.bold:true }
+      Overrides { panel:pages.panel }
+    }
+  }
+  component Conflict: Column {
+    width:parent.width
+    visible:pages.opts.miniTyping && (pages.opts.hideOnType || pages.opts.miniHide)
+    Note { text:pages.panel.t("conflict") }
+    Link { page:"fixConflict"; activate:() => pages.panel.set("miniTyping",false) }
+    Link { page:"mini"; visible:pages.panel.section !== "mini" }
+  }
+  component Advice:Column {
+    width:parent.width
+    visible:!pages.opts.hideAdvice && !pages.opts.hideOnType && ["caret","adaptive"].includes(pages.opts.placement)
+    Note { text:pages.panel.t("advice") }
+    Flow {
+      width:parent.width
+      Action {
+        text:pages.panel.t("enableNow"); selected:true
+        onClicked:pages.panel.write({hideOnType:true,typingEffect:"instant"})
+      }
+      Action { text:pages.panel.t("neverSuggest"); onClicked:pages.panel.set("hideAdvice",true) }
+    }
+  }
+  Component {
+    id:quickPage
+    Column {
+      Pick { option:"settingsMode" }
+      Pick { option:"style" }
+      Range { option:"size"; unit:"%" }
+      Pick { option:"placement" }
+      Range { option:"displayDuration"; step:50 }
+      Check { option:"hideOnType" }
+      Advice {}
+      Check { option:"animationsEnabled" }
+      Check { option:"soundEnabled" }
+      Check { option:"capsLock" }
+      Check { option:"numLock" }
+      Link { page:"bar" }
+      Link { page:"interfacePage" }
+    }
+  }
+  Component {
+    id:interfacePage
+    Column {
+      Pick { option:"settingsMode" }
+      Pick { option:"helpLevel" }
+      Pick { option:"density" }
+      Pick { option:"rightClick" }
+      Check { option:"rememberPage" }
+      Check { option:"hideAdvice" }
+      Note { text:pages.panel.t("keyHelp") }
+      Link { page:"changed" }
+      Link { page:"recentChanges" }
+    }
+  }
+  Component {
+    id:cursorPage
+    Column {
+      TypingLab { panel:pages.panel }
+      Check { option:"hideOnType" }
+      Pick { option:"typingEffect"; requiresKey:"hideOnType" }
+      Pick { option:"typingTrigger" }
+      Note { text:pages.panel.t(pages.opts.typingTrigger === "edits" ? "editsHint" : "motionHint") }
+      Conflict {}
+      Pick { option:"placement" }
+      AnchorOptions {}
+      Advice {}
+      Link { page:"mini" }
+      Link { page:"diagnostics" }
+    }
+  }
+  Component {
+    id:trialPage
+    Column {
+      readonly property string key:pages.panel.trialKey
+      Note { text:pages.panel.t("tryHint") }
+      Loader {
+        width:parent.width
+        sourceComponent:Config.choices[parent.key] ? trialPick : Config.numbers[parent.key] ? trialRange : trialCheck
+        Component { id:trialPick; Pick { option:pages.panel.trialKey } }
+        Component { id:trialCheck; Check { option:pages.panel.trialKey } }
+        Component {
+          id:trialRange
+          Range {
+            option:pages.panel.trialKey
+            unit:/Duration$|^animation/.test(option) ? panel.t("panel.ms") : /Gap$|^margin|^travel|^outlineWidth|^cornerSize/.test(option) ? "px" : "%"
+          }
+        }
+      }
+      Note { text:pages.panel.describe(pages.panel.trialKey) }
+      Loader {
+        width:parent.width
+        active:/^typing|^mini|^hideOnType|^pointerGap|^side|^placement|^smartSide/.test(pages.panel.trialKey)
+        sourceComponent:TypingLab { panel:pages.panel }
+      }
+      Link { page:"trialPreview"; icon:"󰐊"; activate:() => pages.panel.trialDemo() }
+      Row {
+        width:parent.width
+        Link { page:"apply"; selected:true; width:parent.width/2; activate:() => pages.panel.endTrial(true) }
+        Link { page:"panel.cancel"; width:parent.width/2; activate:() => pages.panel.endTrial(false) }
+      }
+    }
+  }
+  Component { id:changesPage; Changes { panel:pages.panel } }
   component Note: Label {
     x: Style.space(9)
     width: parent.width - x*2
@@ -66,27 +181,33 @@ Loader {
     id: control
     required property string option
     property string hint: ""
+    property string requiresKey: ""
+    property bool requiresOff: false
+    readonly property bool blocked: !!requiresKey && !!pages.opts[requiresKey] === requiresOff
+    readonly property string explanation: blocked ? pages.panel.t(requiresOff ? "turnOff" : "needs").arg(pages.panel.t(requiresKey))
+      : pages.opts.helpLevel === "fullHelp" ? info.description || hint : hint
     property string title: pages.panel.t(option)
     property int reserved: Style.space(60)
     width: parent.width
     height: Math.max(pages.panel.rowHeight, words.height + Style.space(10))
     objectName: option
     Accessible.name: title
-    Accessible.description: hint
+    Accessible.description: explanation || info.description
     onActiveFocusChanged: pages.panel.follow(control)
-    onResetRequested: pages.panel.resetOption(option)
+    onResetRequested: pages.panel.context(option)
+    Info { id:info; panel:pages.panel; option:control.option; anchors.verticalCenter:parent.verticalCenter }
     Column {
       id: words
-      x: Style.space(9)
+      x: info.visible ? info.width + Style.space(3) : Style.space(9)
       anchors.verticalCenter: parent.verticalCenter
       width: parent.width - control.reserved - x
       spacing: Style.space(3)
-      Label { width: parent.width; text: control.title; wrapMode: Text.Wrap }
+      Label { width: parent.width; text: control.title; wrapMode: Text.Wrap; opacity:control.blocked ? 0.6 : 1 }
       Label {
-        visible: !!control.hint
+        visible: !!control.explanation
         width: parent.width
-        text: control.hint
-        color: pages.panel.muted
+        text: control.explanation
+        color: control.blocked ? pages.panel.accent : pages.panel.muted
         font.pixelSize: Style.font.bodySmall
         wrapMode: Text.Wrap
       }
@@ -98,12 +219,13 @@ Loader {
     property bool playable: false
     reserved: Math.round(width * (playable ? 0.58 : 0.5))
     Accessible.role: Accessible.ComboBox
-    Accessible.description: valueText.text
-    onClicked: pages.panel.choose(choice, option)
+    Accessible.description: valueText.text+" "+(explanation || pages.panel.describe(option))
+    onClicked: if (blocked) pages.panel.openKey(requiresKey); else pages.panel.choose(choice, option)
     Label {
       id: valueText
       anchors.right: arrow.left
       anchors.rightMargin: Style.space(8)
+      opacity: choice.blocked ? 0.5 : 1
       height: parent.height
       width: choice.reserved - Style.space(choice.playable ? 80 : 40)
       horizontalAlignment: Text.AlignRight
@@ -122,7 +244,8 @@ Loader {
     Action {
       visible: choice.playable
       anchors.right: parent.right
-      width: height; height: parent.height
+      width: height; height: pages.panel.rowHeight
+      anchors.verticalCenter:parent.verticalCenter
       icon: "󰐊"
       tip: pages.panel.t("preview")
       onClicked: pages.panel.controller.sound(choice.option.replace("Sound",""),choice.option !== "offSound")
@@ -135,9 +258,10 @@ Loader {
     reserved: Style.space(testKey ? 112 : 60)
     Accessible.role: Accessible.CheckBox
     Accessible.checked: track.checked
-    onClicked: pages.panel.set(option, !track.checked)
+    onClicked: if (blocked) pages.panel.openKey(requiresKey); else pages.panel.set(option, !track.checked)
     Ui.ToggleSwitch {
       id: track
+      opacity: toggle.blocked ? 0.45 : 1
       anchors.right: parent.right
       anchors.rightMargin: Style.space(9)
       anchors.verticalCenter: parent.verticalCenter
@@ -292,16 +416,16 @@ Loader {
     Column {
       Heading { title: "display"; first: true }
       Check { option: "animationsEnabled" }
-      Pick { option: "motion"; title: pages.panel.t("panel.effect"); enabled: pages.opts.animationsEnabled }
+      Pick { option: "motion"; title: pages.panel.t("panel.effect"); requiresKey:"animationsEnabled" }
       Range { option: "displayDuration"; step: 50 }
-      Check { option: "adaptiveSpeed"; enabled: pages.opts.animationsEnabled }
-      Check { option: "adaptiveTimer"; tip: pages.panel.t("panel.timeHint") }
+      Check { option: "adaptiveSpeed"; requiresKey:"animationsEnabled" }
+      Check { option: "adaptiveTimer" }
       Heading { title: "combined" }
       Check { option: "combineLayout" }
-      Check { option: "smoothResize"; enabled: pages.opts.animationsEnabled }
+      Check { option: "smoothResize"; requiresKey:"animationsEnabled" }
       More {
         title: "advanced"
-        enabled: pages.opts.animationsEnabled
+        visible: pages.opts.animationsEnabled
         Range { option: "animationIn"; step: 10 }
         Range { option: "animationSwitch"; step: 10 }
         Range { option: "animationOut"; step: 10 }
@@ -340,7 +464,8 @@ Loader {
       Link { page:"themes"; icon:"󰏘" }
       Link { page:"workspaces" }
       Pick { option:"memory" }
-      Check { option:"hideOnType"; hint:pages.panel.t("motionHint") }
+      Check { option:"hideOnType" }
+      Link { page:"cursor" }
       Pick { option:"dndMode" }
       Link { page:"stream" }
       Link { page:"tools" }
@@ -365,8 +490,8 @@ Loader {
     Column {
       Check { option:"respectBar" }
       Check { option:"avoidOverlaps" }
-      Check { option:"avoidDock"; enabled: pages.opts.avoidOverlaps }
-      Check { option:"avoidOsd"; enabled: pages.opts.avoidOverlaps }
+      Check { option:"avoidDock"; requiresKey:"avoidOverlaps" }
+      Check { option:"avoidOsd"; requiresKey:"avoidOverlaps" }
       Check { option:"avoidPointer" }
       Check { option:"avoidNotices" }
       Link { page:"zones" }
@@ -401,6 +526,8 @@ Loader {
       Check { option:"miniEnabled" }
       Check { option:"miniReplace"; visible:pages.opts.miniEnabled }
       Check { option:"hideOnType" }
+      Pick { option:"typingEffect"; visible:pages.opts.hideOnType }
+      Pick { option:"typingTrigger"; visible:pages.opts.hideOnType }
       Pick { option:"letters" }
       Check { option:"progress" }
       Pick { option:"progressStyle"; visible:pages.opts.progress }
@@ -621,7 +748,8 @@ Loader {
       Range { option:"miniOpacity"; unit:"%" }
       Check { option:"miniReplace" }
       Check { option:"miniHide" }
-      Check { option:"miniTyping"; enabled:!pages.opts.miniHide; hint:pages.panel.t("motionHint") }
+      Check { option:"miniTyping"; requiresKey:pages.opts.miniHide ? "miniHide" : "hideOnType"; requiresOff:true }
+      Conflict {}
     }
   }
   Component {

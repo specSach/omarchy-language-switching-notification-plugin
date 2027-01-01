@@ -2,6 +2,8 @@ import QtQuick
 import QtQuick.Controls as Controls
 import qs.Commons
 import "Copy.js" as Copy
+import "Guide.js" as Guide
+import "../Config.js" as Config
 
 Controls.Popup {
   id: search
@@ -19,17 +21,20 @@ Controls.Popup {
   readonly property var ru: catalogs.parseCatalog(russian.text)
   readonly property var pages: ["appearance","position","motion","indicators","behavior"]
   readonly property var index: [
-    [0,"designer","parts shape alignment elementGap symbolScale codeScale locksScale titleScale"],
+    [0,"designer","designer parts shape alignment elementGap symbolScale codeScale locksScale titleScale"],
+    [0,"quick",""],[0,"changed",""],[0,"recentChanges",""],[4,"profileList",""],
+    [0,"interfacePage","settingsMode helpLevel density rightClick rememberPage hideAdvice"],
+    [1,"cursor","hideOnType typingEffect typingTrigger checkInput"],
     [0,"gallery",""],[0,"compare",""],[0,"favorites",""],[0,"languages",""],[0,"wizard",""],
     [1,"","smartSide"],[2,"tuning","letters progressStyle"],[3,"","persistentCaps"],
     [3,"mini","miniEnabled miniStyle miniOpacity miniSize miniGap miniReplace miniHide miniTyping"],
     [4,"bar","barStock barStyle barSize barIconSize barCaps barNum barSingle barAnimate barColors barLeft barRight barWheel barTints"],
     [4,"tools","convertEnabled statistics historyEnabled"],[4,"history",""],[4,"stats",""],[4,"diagnostics",""],
-    [4,"workspaces",""],[4,"","memory hideOnType dndMode"],[4,"stream","streaming autoRecord streamMode streamMute recordingStyle"],
+    [4,"workspaces",""],[4,"","memory dndMode"],[4,"stream","streaming autoRecord streamMode streamMute recordingStyle"],
     [0,"","preset style material size uiLanguage showIcon showLabel showAllLayouts"],
     [0,"palette","customLook backgroundColor accentColor borderColor textColor opacity outlineWidth followSystemCorners cornerSize textSize iconSize paddingSize"],
     [0,"layouts","aliases colors titles glyphs"],[0,"presets","name presetImport"],
-    [1,"","placement move snap freeX freeY side pointerGap followPointer caretFallback activeMonitorOnly monitor marginX marginY"],
+    [1,"","placement position move snap freeX freeY side pointerGap followPointer caretFallback activeMonitorOnly monitor marginX marginY"],
     [1,"avoidance","respectBar avoidDock avoidOsd avoidPointer avoidOverlaps avoidNotices"],[1,"zones",""],[1,"screens",""],
     [2,"","animationsEnabled motion displayDuration adaptiveSpeed adaptiveTimer combineLayout smoothResize animationIn animationOut animationSwitch rowMotion fadeNames progress"],
     [2,"tuning","enterEffect exitEffect direction easing x1 y1 x2 y2 zoom travel slow replay"],
@@ -40,19 +45,20 @@ Controls.Popup {
   ]
   function results(query) {
     const matches = []
+    const seen = new Set()
+    const needle = query.trim().toLowerCase()
     for (const [tab,page,keys] of index) {
       for (const key of [page || pages[tab]].concat(keys.split(" ").filter(Boolean))) {
+        if (seen.has(key)) continue
+        seen.add(key)
         const words = [key,panel.t(key),Copy.get(key,"en"),Copy.get(key,"ru"),ru[key],ru["panel."+key],
           catalogs.englishStrings[key],catalogs.englishStrings["panel."+key]]
-        if (key === "placement") words.push("свободный free курсор мышь pointer caret grid сетка")
-        if (key === "style") words.push("keycap underline split micro classic status terminal dot typography dynamic minimal island floating text edge ring stack hud cursor tag keyboard mini")
-        if (key === "news") words.push("история изменений changelog")
-        if (key === "updates") words.push("обновить github update")
-        if (words.join(" ").toLowerCase().includes(query.trim().toLowerCase()))
-          matches.push({key,tab,page})
+        if (key === "style") words.push(Config.styles.join(" "),"floating text edge cursor tag keyboard mini")
+        const score = Guide.rank(needle,key,words)
+        if (score > 0) matches.push({key,tab,page,score})
       }
     }
-    return matches
+    return matches.sort((a,b) => b.score-a.score)
   }
   function choose(i) {
     const hit = list.model[i]

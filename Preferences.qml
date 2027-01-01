@@ -28,7 +28,13 @@ Item {
     printErrors: false
     onSaveFailed: store.problem = "history I/O"
   }
-  function persist() { archive.setText(JSON.stringify({introduced,journal})) }
+  property var lastPage: null
+  function persist() { archive.setText(JSON.stringify({introduced,journal,lastPage})) }
+  function savePage(page) {
+    if (JSON.stringify(page) === JSON.stringify(lastPage)) return
+    lastPage = page
+    persist()
+  }
   function beforeMigration() {
     if (diskText && !migration.text()) migration.setText(diskText)
   }
@@ -175,6 +181,8 @@ Item {
       const raw = archive.text()
       const data = raw && raw.length < 1500000 ? JSON.parse(raw) : {}
       introduced = data.introduced === true
+      if (values.rememberPage && Number.isInteger(data.lastPage?.tab) && data.lastPage.tab >= 0 && data.lastPage.tab <= 4
+          && typeof data.lastPage.page === "string") lastPage = data.lastPage
       if (Array.isArray(data.journal)) journal = data.journal.slice(0,20).filter(entry =>
         Number.isFinite(entry?.time) && entry.time > 0 && entry.time <= Date.now() &&
         JSON.stringify(entry.data || {}).length < 65536 && !Config.validate(entry.data).errors.length)

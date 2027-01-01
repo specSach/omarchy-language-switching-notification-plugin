@@ -35,7 +35,7 @@ Item {
         required property int index
         required property string modelData
         visible: header.width > Style.space(645)
-        enabled: !!(index ? header.panel.prefs.future : header.panel.prefs.past).length
+        enabled: !header.panel.draft && !!(index ? header.panel.prefs.future : header.panel.prefs.past).length
         icon: index ? "󰑎" : "󰕌"
         tip: header.panel.t(modelData) + (index ? "  Ctrl+Shift+Z" : "  Ctrl+Z")
         width: height
@@ -44,6 +44,7 @@ Item {
     }
     Rectangle {
       id: languages
+      property string option:"settingsLanguage"
       readonly property int current: Config.choices.settingsLanguage.indexOf(header.panel.opts.settingsLanguage)
       readonly property int cell: Style.space(38)
       readonly property int inset: Style.space(3)

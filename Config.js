@@ -14,6 +14,9 @@ const presets = {
 const sounds = ["click", "key", "pop", "beep", "custom", "silent"]
 const effects = ["auto", "slide", "zoom", "fade"]
 const choices = { style: styles, position: positions, material: materials, motion: ["liquid", "slide", "roll", "fade"],
+  typingEffect:["instant","quickFade","collapseTag"], typingTrigger:["movement","edits"],
+  helpLevel:["standardHelp","minimalHelp","fullHelp"], density:["regular","compact","comfortable"],
+  settingsMode:["advancedMode","basicMode"], rightClick:["resetValue","contextMenu"],
   placement: ["grid","free","pointer","caret","adaptive","window"], side: ["auto","below","above","right","left"],
   memory:["disabled","application","window"], preference:["ignore","warn","force","exclude"],
   barStyle:["symbol","standard","dot","capsule","allCodes","withLocks","fullName"],
@@ -44,6 +47,7 @@ const numbers = {
   animationOut: [110, 0, 280], animationSwitch: [190, 0, 280], lockDuration: [1200, 250, 10000]
 }
 const switches = {
+  rememberPage:false,hideAdvice:false,
   barStock:false,barAnimate:true,barSingle:false,barCaps:false,barNum:false,barColors:true,
   miniEnabled:false,miniReplace:false,miniTyping:false,miniHide:true,hideOnType:false,smartSide:false,
   persistentCaps:false,designer:false,statistics:false,historyEnabled:true,convertEnabled:false,
@@ -61,6 +65,7 @@ const switches = {
 const paints = ["backgroundColor","textColor","accentColor","borderColor"]
 const maps = ["aliases","colors","titles","glyphs","profiles","screens","userPresets","themes","workspaces","languages","barTints"]
 const globals = ["autoCheck","settingsLanguage","uiLanguage","monitor","activeMonitorOnly","showOnStartup","soundEnabled",
+  "helpLevel","density","settingsMode","rightClick","rememberPage","hideAdvice",
   "barStock","barSize","barIconSize","barStyle","barLeft","barRight","barWheel","barSingle","barCaps","barNum","barColors","barAnimate",
   "statistics","historyEnabled","convertEnabled","favorites","memory","streaming","autoRecord","streamMode","streamMute","recordingStyle","dndMode",
   "volume","layoutSound","capsSound","numSound","offSound","differentOff","customSound",

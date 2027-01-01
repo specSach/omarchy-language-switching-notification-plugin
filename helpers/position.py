@@ -11,7 +11,7 @@ def emit(**values):
     print(json.dumps(values), flush=True)
 
 
-def follow(caret=False):
+def follow(caret=False, generation=0):
     path = Path(os.environ["XDG_RUNTIME_DIR"]) / "hypr" / os.environ["HYPRLAND_INSTANCE_SIGNATURE"] / ".socket.sock"
     previous = None
     while True:
@@ -21,11 +21,13 @@ def follow(caret=False):
             conn.sendall(b"j/language-nt-caret" if caret else b"j/cursorpos")
             point = json.loads(conn.recv(512))
         if not point:
+            if caret:
+                emit(lost=True, generation=generation)
             return
         if point != previous:
-            emit(x=point["x"], y=point["y"], h=point.get("h", 0))
+            emit(x=point["x"], y=point["y"], h=point.get("h", 0), generation=generation)
             previous = point
-        time.sleep(1 / (15 if caret else 30))
+        time.sleep(1 / 30)
 
 
 def access():
@@ -40,6 +42,9 @@ def access():
 
     focused = None
     motion = False
+    edits = False
+    generation = 0
+    remainder = b""
 
     def rectangle(source, offset, coord):
         try:
@@ -53,9 +58,9 @@ def access():
             pass
         return {}
 
-    def report(source, ticket=0, moved=False):
+    def report(source, ticket=0, moved=False, edited=False):
         nonlocal last_mode
-        info = {"ticket": ticket, "moved": moved}
+        info = {"ticket": ticket, "moved": moved, "edited": edited, "generation": generation}
         try:
             if not source or not source.get_state_set().contains(Atspi.StateType.FOCUSED):
                 return
@@ -63,6 +68,10 @@ def access():
             if source.get_role() == Atspi.Role.PASSWORD_TEXT:
                 info["privateField"] = True
                 return
+            if edited:
+                return  # Do not inspect event payloads, characters or selections.
+            if ticket:
+                info["editable"] = "EditableText" in source.get_interfaces()
             attrs = source.get_attributes() or {}
             mode = attrs.get("overwrite-mode", attrs.get("overwrite"))
             if mode in ("true", "false") and mode != last_mode:
@@ -85,16 +94,23 @@ def access():
         return False
 
     def request(stream, condition):
-        nonlocal motion
+        nonlocal motion, edits, generation, remainder
         line = os.read(stream.fileno(), 4096)
         if not line:
             loop.quit()
             return False
         # A burst of layout changes only needs the newest request.
         ticket = None
-        for value in line.splitlines():
-            if value.startswith(b"motion:"):
-                motion = value == b"motion:on"
+        *lines, remainder = (remainder + line).split(b"\n")
+        for value in lines:
+            if value.startswith(b"watch:"):
+                _, serial, mode = value.split(b":")
+                generation = int(serial)
+                motion = mode != b"off"
+                if edits != (mode == b"edits"):
+                    edits = not edits
+                    change = listener.register if edits else listener.deregister
+                    change("object:text-changed")
             elif value.isdigit():
                 ticket = value
         if ticket:
@@ -110,8 +126,14 @@ def access():
             GLib.source_remove(pending)
             pending = None
         if losing:
+            try:
+                emit(lost=True, pid=focused.get_process_id(), generation=generation)
+            except (GLib.Error, RuntimeError, AttributeError):
+                pass
             focused = None
-            emit()
+        elif "text-changed" in e.type:
+            if edits and e.type.startswith(("object:text-changed:insert", "object:text-changed:delete")):
+                report(e.source, edited=True)
         else:
             focused = e.source
             if "text-caret-moved" in e.type:
@@ -130,7 +152,7 @@ def access():
 
 if __name__ == "__main__":
     if sys.argv[1] in ("follow", "movement"):
-        follow(sys.argv[1] == "movement")
+        follow(sys.argv[1] == "movement", int(sys.argv[2]) if len(sys.argv) > 2 else 0)
     elif sys.argv[1] == "access":
         access()
     elif sys.argv[1] == "scroll":

@@ -102,16 +102,18 @@ Column {
   }
   Action {
     objectName: "autoCheck"
+    property string option:"autoCheck"
     width: parent.width; height: Math.max(card.panel.rowHeight,caption.implicitHeight+Style.space(8))
     Accessible.role: Accessible.CheckBox
     Accessible.name: caption.text; Accessible.checked: toggle.checked
     onClicked: card.panel.set("autoCheck",!toggle.checked)
-    onResetRequested: card.panel.resetOption("autoCheck")
+    onResetRequested: card.panel.context("autoCheck")
     onActiveFocusChanged: card.panel.follow(this)
+    Info { panel:card.panel; option:"autoCheck"; anchors.verticalCenter:parent.verticalCenter }
     Label {
-      id: caption; x: Style.space(9); width: parent.width-Style.space(72)
+      id: caption; x: Style.space(33); width: parent.width-x-Style.space(64)
       anchors.verticalCenter: parent.verticalCenter
-      text: card.panel.t("autoCheck"); wrapMode: Text.Wrap
+      text: card.panel.t("autoCheck")+(card.panel.opts.helpLevel === "fullHelp" ? "\n"+card.panel.describe("autoCheck") : ""); wrapMode: Text.Wrap
     }
     Ui.ToggleSwitch {
       id: toggle; anchors.right: parent.right; anchors.rightMargin: Style.space(9)

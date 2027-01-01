@@ -17,16 +17,24 @@ Item {
   signal reset()
   objectName: option
   width: parent.width
-  height: panel.rowHeight + (paint ? Style.space(32) : 0)
+  height: note.y + (note.visible ? note.implicitHeight : 0)
+  Info { id:info; panel:row.panel; option:row.option; y:(panel.rowHeight-height)/2 }
+  Label {
+    id:note
+    visible:info.visible && row.panel.opts.helpLevel === "fullHelp"
+    x:info.width; width:row.width-x; y:row.panel.rowHeight+(row.paint ? Style.space(32) : 0)
+    text:info.description; color:row.panel.muted; wrapMode:Text.Wrap
+    font.pixelSize:Style.font.bodySmall; bottomPadding:Style.space(6)
+  }
   function apply() {
     const data = field.text.trim()
     if (valid(data) && data !== value) commit(data)
     field.text = Qt.binding(() => row.value)
   }
   Label {
-    x: Style.space(9)
+    x: info.visible ? info.width+Style.space(3) : Style.space(9)
     height: row.panel.rowHeight
-    width: box.x - x*2
+    width: box.x - x - Style.space(5)
     text: row.title
     color: row.panel.highlight === row.option ? row.panel.accent : row.panel.ink
   }

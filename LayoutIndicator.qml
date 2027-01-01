@@ -22,6 +22,7 @@ BorderSurface {
   property int sequence: 0
   property int dwell: 900
   property string warning: ""
+  property string layoutExit: ""
   readonly property bool alternate: options.designer || Config.styles.indexOf(mode) >= 11
   readonly property bool bare: !hasKeys && !options.designer && ["floatingText","ring","edge","keyboardMini"].includes(mode)
   readonly property int warningHeight: warning && hasLayout ? warningText.implicitHeight + gap : 0
@@ -84,7 +85,9 @@ BorderSurface {
     readonly property real extent: amount * (naturalHeight + surface.gap)
     Behavior on amount {
       NumberAnimation {
-        duration: surface.options.rowMotion ? Math.min(surface.speed, Style.duration(slot.wanted ? 180 : 150)) : 0
+        duration: !surface.options.rowMotion ? 0 : !slot.wanted && slot.kind === "layout" && surface.layoutExit
+          ? surface.layoutExit === "quickFade" ? Math.min(surface.speed,Style.duration(60)) : 0
+          : Math.min(surface.speed, Style.duration(slot.wanted ? 180 : 150))
         easing.type: Easing.OutCubic
       }
     }

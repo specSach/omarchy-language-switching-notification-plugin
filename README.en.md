@@ -8,7 +8,7 @@ I switch between English and Russian throughout the day. I wanted to see the res
 
 The animation compares all 19 styles. Switching again updates the card in place, without stealing focus or adding entries to notification history.
 
-**New in 3.0:** [bar widget, layout memory, designer and gallery](#v3). The mini caret tag is off by default.
+**New in 3.1:** [typing behavior, sample field, help and quick setup](#v31). [Bar widget, layout memory, designer and gallery](#v3).
 
 <a id="install"></a>
 ## Install
@@ -38,6 +38,44 @@ omarchy plugin enable osd.language_nt
 omarchy plugin list
 omarchy plugin remove osd.language_nt
 ```
+
+<a id="v31"></a>
+## Cursor and typing · 3.1
+
+Right-click the layout widget and open **Cursor & typing**. Turn on **Hide when typing starts**. It is off by default. If you enabled it in 3.0, the layout now disappears immediately on the first detected caret movement. Caps and Num keep their own timers.
+
+<img src="docs/cursor-en.png" width="740" alt="Typing preview with caret movement and text edit options">
+
+- **Hide instantly** skips the exit animation. You can also fade over 60 ms or shrink to a tag until timeout. Shrinking requires caret coordinates but does not require the separate mini indicator to be enabled.
+- **Caret movement** uses Wayland geometry or AT-SPI events. Arrows and clicks may trigger it. **Text edits only** uses AT-SPI insertion and deletion events, including paste. If the application does not send them, the regular timer applies. Detection does not inspect editor contents or intercept key presses.
+- Select a layout in the sample field and type. Drag the card to set its side and gap. Scenarios simulate input inside Settings. Sample text is not saved. Override behavior under **Applications**.
+- **Diagnostics** shows the last geometry check and observed app events. Missing events do not prove lack of support. Close Settings, switch layouts in the target field, type and return to Diagnostics.
+
+```json
+{
+  "placement": "caret",
+  "hideOnType": true,
+  "typingEffect": "instant",
+  "typingTrigger": "movement",
+  "profiles": {
+    "code": {"typingTrigger": "edits", "typingEffect": "quickFade"},
+    "foot": {"hideOnType": false}
+  }
+}
+```
+
+Use `typingEffect: "collapseTag"` to shrink. Individual options can be set without replacing your JSON.
+
+### Getting around Settings
+
+Use **Quick setup** for common controls. **Interface** sets the panel mode, row density, right-click action, page memory and hints. Advanced mode has collapsible groups. Search still reaches every section in Basic mode.
+
+<img src="docs/help-en.png" width="740" alt="Contextual help with current and default values, trial mode and favorites">
+
+- Hover over a setting, click **ⓘ** or press **F1**. **Try it** previews supported changes without writing them until **Apply**. Normal editing still uses autosave.
+- **Ctrl+F** accepts queries like “hide when typing”, “too long” and words typed with the wrong English/Russian layout. **Alt+← / →** navigates the page history inside Settings.
+- Dots mark changes and overrides. **Profiles** shows active overrides. **Changed settings** compares your preferences with defaults. **Recent edits** compares saved snapshots.
+- Reset a modified section at the bottom of its page. **Ctrl+Z** undoes a reset. Right-click resets individual controls or opens the setting menu if configured.
 
 <a id="v3"></a>
 ## Using 3.0
@@ -77,7 +115,7 @@ Enable **Sounds** for per-layout effects. Persistent Caps Lock requires [lock ev
 
 **Tools.** Under `~/.local/state/omarchy/osd.language_nt.*.json`, `history` keeps up to 20 saves, `memory` stores app preferences and optional `statistics` tracks switches and unlocked layout time, including idle time, for the last 31 days. History and statistics can be disabled or cleared. Click a history entry to restore it, `Ctrl+Z` to undo.
 
-Use **Diagnostics** to check dependencies or rebuild the Wayland module. Rollback to `v2.1.0` checks a clean `main`, the current tag, a pinned previous commit and JSON compatibility with Node.js. Settings specific to 3.0 stop the rollback before any changes. Successful rollback backs up `.before-rollback.json`, restores the stock widget and enables the 2.1 service. Restart the shell after changing versions.
+Use **Diagnostics** to check dependencies or rebuild the Wayland module. Rollback from 3.1 to `v3.0.0` checks a clean `main`, the current tag, a pinned previous commit and JSON compatibility with Node.js. Settings specific to 3.1 stop the rollback before any changes. Successful rollback backs up `.before-rollback.json` and re-enables the plugin. Restart the shell after changing versions.
 
 <a id="settings"></a>
 ## Settings

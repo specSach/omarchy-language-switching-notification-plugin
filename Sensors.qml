@@ -14,6 +14,20 @@ Item {
   property var window: null
   property bool moved: false
   property var caret: null
+  property var previousCaret: null
+  property var observed: ({})
+  function observe(patch) {
+    if (host.settingsOpen || host.previewing || host.locked || !host.activeApp) return
+    const app = host.activeApp
+    const old = observed.app === app ? observed : {app}
+    if (old !== observed || Object.keys(patch).some(k => old[k] !== patch[k]))
+      observed = Object.assign({},old,patch)
+  }
+  function track(point) {
+    previousCaret = caret
+    caret = point
+    recent = Object.assign({},point,{time:Date.now()})
+  }
   property var recent: null
   property var accessible: null
   property string caretSource: "unchecked"
@@ -38,10 +52,15 @@ Item {
   readonly property bool caretEnabled: needsCaret(options)
     || [options.screens,options.profiles,options.workspaces,options.languages].some(m => Object.values(m).some(needsCaret))
   readonly property bool accessEnabled: !host.locked && (options.insertMode || caretEnabled)
-  readonly property bool watchMotion: access.running && !host.locked && !host.settingsOpen &&
-    (host.showing && !host.previewing && (host.currentOptions.hideOnType || host.currentOptions.miniEnabled) ||
-      host.liveOptions.miniEnabled && host.liveOptions.miniTyping && !host.liveOptions.miniHide)
-  onWatchMotionChanged: if (access.running) access.write(watchMotion ? "motion:on\n" : "motion:off\n")
+  readonly property bool continuous: host.liveOptions.miniEnabled && host.liveOptions.miniTyping
+    && !host.liveOptions.miniHide && !host.liveOptions.hideOnType
+  readonly property bool tracking: host.showing && !host.previewing && needCaret &&
+    host.views.some(v => v.active && v.rows.some(row => row.kind === "layout"))
+  readonly property bool watchMotion: access.running && !host.locked && !host.settingsOpen && (tracking || continuous)
+  readonly property string watch: !watchMotion ? "off" : (continuous && host.liveOptions.typingTrigger === "edits"
+    || tracking && host.views.some(v => v.active && host.forOutput(v.name).typingTrigger === "edits")) ? "edits" : "motion"
+  readonly property string subscription: generation + ":" + watch
+  onSubscriptionChanged: if (access.running) access.write("watch:" + subscription + "\n")
   Process {
     running: sensors.caretEnabled && !sensors.host.locked
     command: ["bash",sensors.helper.replace(/position\.py$/,"caret.sh"),"load"]
@@ -72,7 +91,7 @@ Item {
     sampledCaret = null
     waitingQuery = true
     waitingAccess = needCaret && access.running
-    if (waitingAccess) access.write(generation + "\n")
+    if (waitingAccess) access.write("watch:"+subscription+"\n"+generation+"\n")
     deadline.restart()
     request()
   }
@@ -93,11 +112,13 @@ Item {
       lastPointerAt = Date.now()
     }
     if (needCaret) {
-      caret = sampledCaret || (!waitingAccess && accessible?.ticket === generation ? accessible : null)
+      const point = sampledCaret || (!waitingAccess && accessible?.ticket === generation ? accessible : null)
+      if (point) track(point)
+      else caret = null
       caretSource = sampledCaret ? "Wayland" : caret ? "AT-SPI" : "unavailable"
-      if (caret) recent = Object.assign({},caret,{time:sampledAt})
       lastFallback = caret ? "" : waitingQuery || waitingAccess ? "timedOut"
         : bridge === "missing" && !listening ? "noSources" : "noRectangle"
+      observe({source:caretSource,reason:lastFallback,placement:placement(host.currentOptions)})
     }
     pending = false
     firstFrame = false
@@ -158,21 +179,23 @@ Item {
     stdout: SplitParser {
       onRead: data => {
         const info = sensors.parse(data)
-        if (info.privateField) { sensors.recent = null; sensors.caret = null }
-        if (info.moved) {
-          if (info.privateField) return
-          const win = sensors.host.automation.window
-          if (sensors.watchMotion && info.pid === win?.pid) {
-            if (sensors.caretSource === "AT-SPI" && sensors.host.showing && !sensors.pending) {
+        if (info.generation !== sensors.generation || (info.ticket && info.ticket !== sensors.generation)) return
+        const win = sensors.host.automation.window
+        if (info.privateField || info.lost) {
+          if (info.pid && info.pid === win?.pid && !sensors.host.previewing) sensors.forget()
+          return
+        }
+        if (info.moved || info.edited) {
+          if (sensors.watchMotion && info.pid && info.pid === win?.pid) {
+            if (info.moved && sensors.caretSource === "AT-SPI" && sensors.host.showing && !sensors.pending) {
               const next = Anchors.fromAccess(info,win)
-              if (next) sensors.caret = next
+              if (next) sensors.track(next)
             }
-            sensors.activity()
+            sensors.activity(info.edited)
           }
           return
         }
-        if (info.ticket && info.ticket !== sensors.generation) return
-        const win = sensors.host.automation.window
+        if (info.ticket && info.editable && info.pid === win?.pid) sensors.observe({editable:true})
         if (info.ticket && sensors.pending && sensors.waitingAccess) {
           const point = Anchors.fromAccess(info,win)
           sensors.accessible = point ? Object.assign({},point,{ticket:info.ticket}) : null
@@ -184,32 +207,43 @@ Item {
       }
     }
   }
-  function activity() {
-    if (host.locked || host.settingsOpen || pending) return
-    moved = true
-    host.typing()
+  function activity(edited) {
+    if (host.locked || host.settingsOpen || host.previewing && host.showing) return
+    observe(edited ? {edited:true} : {motion:true})
+    if (edited || host.currentOptions.typingTrigger !== "edits") moved = true
+    host.typing(!!edited)
   }
   // Only watch geometry while a transient card is on screen. No key events.
-  Process {
-    running: sensors.host.showing && !sensors.host.previewing && !sensors.pending && !!sensors.caret
+  Loader {
+    active: sensors.tracking && !sensors.pending && !!sensors.caret && !sensors.host.settingsOpen
       && sensors.caretSource === "Wayland" && !sensors.host.locked
-      && (sensors.host.currentOptions.hideOnType || sensors.host.currentOptions.miniEnabled)
-    command: ["python3","-I",sensors.helper,"movement"]
-    stdout: SplitParser {
-      onRead: data => {
-        const p = Anchors.point(sensors.parse(data))
-        if (!p || !sensors.caret || sensors.pending || !sensors.host.showing) return
-        if (sensors.caret.x === p.x && sensors.caret.y === p.y) return
-        sensors.caret = p
-        sensors.activity()
+    sourceComponent: Process {
+      running:true
+      command: ["python3","-I",sensors.helper,"movement",String(sensors.generation)]
+      stdout: SplitParser {
+        onRead: data => {
+          const info = sensors.parse(data)
+          if (info.generation !== sensors.generation || sensors.pending || !sensors.tracking) return
+          if (info.lost) { sensors.forget(); return }
+          const p = Anchors.point(info)
+          if (!p || !sensors.caret) return
+          if (sensors.caret.x === p.x && sensors.caret.y === p.y) return
+          sensors.track(p)
+          sensors.activity()
+        }
       }
     }
   }
   function forget() {
-    if (pending || host.showing && (needCaret || follow)) host.dismiss()
+    if (!host.previewing && (pending || host.showing && (needCaret || follow))) host.dismiss()
     accessible = null
     recent = null
     caret = null
+    previousCaret = null
+  }
+  Connections {
+    target: sensors.host
+    function onLockedChanged() { if (sensors.host.locked) { sensors.observed = {}; sensors.forget() } }
   }
   Connections { target: Hyprland; function onActiveToplevelChanged() { sensors.forget() } }
   Connections {

@@ -58,6 +58,19 @@ function place(o, width, height, w, h, pointer, caret, extra, scale, placement, 
         if (Math.abs(vx)+Math.abs(vy)>6) room[Math.abs(vx)>Math.abs(vy) ? vx>0?"right":"left" : vy>0?"below":"above"] = -Infinity
       }
       const order = mode === "caret" ? ["above","below","right","left"] : ["below","above","right","left"]
+      if (mode === "caret" && previous) {
+        // Keep a line of clearance before switching back near the top edge.
+        const slack = Math.min(24*scale,Math.max(line,8*scale))
+        if (room.above < slack && room.below >= 0 && previous.y < Math.max(0,bounds.y)+h+gap+slack)
+          order.unshift("below")
+        const dx = anchor.x-previous.x, dy = anchor.y-previous.y
+        if (Math.abs(dy) >= Math.max(1,line/2) && Math.abs(dx) > line)
+          order.unshift(dy > 0 ? "above" : "below")
+        else if (dx > 0) {
+          order.splice(order.indexOf("right"),1)
+          order.push("right")
+        }
+      }
       side = order.find(k => room[k] >= 0) || side
     }
     // Prefer the opposite side to clamping the card over its own anchor.

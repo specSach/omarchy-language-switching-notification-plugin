@@ -6,11 +6,34 @@ import qs.Commons as Commons
 Item {
   id: sidebar
   required property var panel
-  readonly property var pages: ["appearance", "position", "motion", "indicators", "behavior"]
+  readonly property var pages: panel.tabs
+  property var folded: []
+  readonly property var groups: [
+    ["groupQuick","quick","favorites","search","changed"],
+    ["groupDesign","appearance","designer","motion","position"],
+    ["groupRules","behavior","cursor","apps","indicators","bar","sounds"],
+    ["groupPersonal","profileList","presets","gallery"],
+    ["groupTools","interfacePage","tools","diagnostics","news","about"]
+  ]
+  readonly property var icons: ({quick:"󰒓",favorites:"󰓎",search:"󰍉",changed:"󰋚",appearance:"󰏘",designer:"󰅩",
+    motion:"󱖏",position:"󰍹",behavior:"󰒓",cursor:"󰗧",apps:"󰉋",indicators:"󰌌",bar:"󰍹",sounds:"󰕾",
+    profileList:"󰕰",presets:"󰸖",gallery:"󰋩",interfacePage:"󰒓",tools:"󰔷",diagnostics:"󰓙",news:"󰎟",about:"󰋽"})
+  readonly property var entries: panel.basic ? ["quick","cursor","favorites","bar","sounds","search","interfacePage","about"]
+    : groups.reduce((list,g) => list.concat(panel.narrow ? g.slice(1) : folded.includes(g[0]) ? [g[0]] : g),[])
+  function choose(key) {
+    if (key.startsWith("group")) {
+      folded = folded.includes(key) ? folded.filter(k => k !== key) : folded.concat(key)
+    } else if (key === "search") panel.search()
+    else if (pages.includes(key)) go(pages.indexOf(key))
+    else {
+      const tab = ["cursor"].includes(key) ? 1 : key === "sounds" ? 3 :
+        ["apps","bar","profileList","diagnostics","tools","news","about"].includes(key) ? 4 : 0
+      panel.go(tab,key)
+    }
+  }
   function go(i) {
-    if (panel.section) panel.navigate("")
-    panel.tab = (i + pages.length) % pages.length
-    buttons.itemAt(panel.tab).forceActiveFocus()
+    panel.go((i + pages.length) % pages.length,"")
+    shortcuts.itemAt(entries.indexOf(pages[panel.tab]))?.forceActiveFocus()
   }
   Rectangle { width: 1; height: parent.height; x: parent.width - 1; color: sidebar.panel.hairline }
   Flickable {
@@ -23,62 +46,37 @@ Item {
     boundsBehavior: Flickable.StopAtBounds
     Controls.ScrollBar.vertical: Controls.ScrollBar { policy: Controls.ScrollBar.AsNeeded }
   Column {
-    id: primary
-    x: Style.space(10)
-    y: Style.space(sidebar.panel.shortPanel ? 8 : 16)
-    width: parent.width - 2 * x
-    spacing: Style.space(4)
-    Repeater {
-      id: buttons
-      model: sidebar.pages
-      Action {
-        required property int index
-        required property string modelData
-        width: parent.width
-        height: Style.space(sidebar.panel.shortPanel ? 34 : 32)
-        selected: sidebar.panel.tab === index && !sidebar.panel.section
-        onActiveFocusChanged: if (activeFocus) scroller.contentY = 0
-        alignLeft: !sidebar.panel.narrow
-        icon: ["󰏘", "󰍹", "󱖏", "󰌌", "󰒓"][index]
-        text: alignLeft ? sidebar.panel.t(modelData) : ""
-        tip: sidebar.panel.t(modelData) + "  Ctrl+" + (index + 1)
-        activeFocusOnTab: sidebar.panel.tab === index || activeFocus
-        Accessible.role: Accessible.PageTab
-        Accessible.selected: selected
-        onClicked: sidebar.go(index)
-        Keys.onDownPressed: sidebar.go(index + 1)
-        Keys.onUpPressed: sidebar.go(index - 1)
-      }
-    }
-  }
-  Column {
     id: secondary
-    y: primary.y + primary.height + Style.space(8)
+    y: Style.space(6)
     x: Style.space(10)
     width: parent.width - 2*x
     Repeater {
       id: shortcuts
-      model: ["favorites","bar","sounds","apps","presets","gallery","tools","search","news","about"]
+      model: sidebar.entries
       Action {
         required property int index
         required property string modelData
         width: parent.width
-        height: Style.space(sidebar.panel.shortPanel ? 32 : 28)
-        icon: ["󰓎","󰍹","󰕾","󰉋","󰸖","󰋩","󰒓","󰍉","󰎟","󰋽"][index]
-        selected: sidebar.panel.section === modelData
-        activeFocusOnTab: index === 0 || activeFocus
+        readonly property bool group:modelData.startsWith("group")
+        height: Style.space(group ? 26 : sidebar.panel.opts.density === "comfortable" ? 36 : 28)
+        icon: group ? sidebar.folded.includes(modelData) ? "󰅂" : "󰅀" : sidebar.icons[modelData]
+        selected: (sidebar.panel.section || sidebar.pages[sidebar.panel.tab]) === modelData
+        activeFocusOnTab: selected || activeFocus || index === 0
         Keys.onDownPressed:shortcuts.itemAt((index+1)%shortcuts.count).forceActiveFocus()
         Keys.onUpPressed:shortcuts.itemAt((index+shortcuts.count-1)%shortcuts.count).forceActiveFocus()
         alignLeft: !sidebar.panel.narrow
-        text: alignLeft ? sidebar.panel.t(modelData) : ""
-        tip: sidebar.panel.t(modelData) + (modelData === "search" ? "  Ctrl+F" : modelData === "about" && sidebar.panel.updates.available ? " · "+sidebar.panel.t("updateReady") : "")
-        onActiveFocusChanged: if (activeFocus) {
+        text: alignLeft ? group ? sidebar.panel.t(modelData).toUpperCase() :
+          sidebar.panel.t(["cursor","quick"].includes(modelData) ? modelData+"Nav" : modelData) : ""
+        tip: sidebar.panel.t(modelData) + (sidebar.pages.includes(modelData) ? "  Ctrl+"+(sidebar.pages.indexOf(modelData)+1) : modelData === "search" ? "  Ctrl+F" : "")
+        function scrollIntoView() {
           const top = secondary.y+y
           scroller.contentY = Math.max(top+height-scroller.height, Math.min(scroller.contentY,top))
         }
-        textSize: Style.font.body
-        ink: sidebar.panel.section === modelData ? sidebar.panel.accent : sidebar.panel.muted
-        onClicked: if (modelData === "search") sidebar.panel.search(); else sidebar.panel.navigate(modelData)
+        onActiveFocusChanged: if (activeFocus) scrollIntoView()
+        onSelectedChanged: if (selected) Qt.callLater(scrollIntoView)
+        textSize: group ? Style.font.bodySmall : Style.font.body
+        ink: selected ? sidebar.panel.accent : group ? sidebar.panel.muted : sidebar.panel.ink
+        onClicked: sidebar.choose(modelData)
         Rectangle {
           readonly property bool badge: parent.modelData === "news" && !sidebar.panel.narrow
           visible: parent.modelData === "news" ? sidebar.panel.updates.unread : parent.modelData === "about" && sidebar.panel.updates.available && !updateLink.visible

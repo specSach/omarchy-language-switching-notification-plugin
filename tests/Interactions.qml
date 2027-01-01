@@ -128,7 +128,10 @@ Item {
       key(Qt.Key_Escape)
       named(panel, "animationsEnabled").forceActiveFocus()
       click("animationsEnabled")
-      check(!panel.opts.animationsEnabled && !named(panel, "motion").enabled, "reduced motion")
+      check(!panel.opts.animationsEnabled && named(panel, "motion").blocked, "reduced motion")
+      const effect = panel.opts.motion
+      click("motion")
+      check(panel.highlight === "animationsEnabled" && panel.opts.motion === effect,"blocked control links to dependency")
       panel.prefs.apply(snapshot, true)
       break
     case 14:
@@ -280,10 +283,10 @@ Item {
       break
     case 44:
       check(!panel.updates.unread,"unread marker")
-      click("release.2.0.0")
+      click("release.3.0.0")
       break
     case 46:
-      check(named(panel,"release.2.0.0").Accessible.expanded,"release accordion")
+      check(named(panel,"release.3.0.0").Accessible.expanded,"release accordion")
       panel.navigate("about")
       break
     case 47:
@@ -418,6 +421,107 @@ Item {
       break
     }
     case 90:
+      panel.go(1,"cursor")
+      panel.write({placement:"caret",hideOnType:true,typingTrigger:"edits"})
+      break
+    case 91: {
+      const lab = named(panel,"checkInput")
+      lab.run("switchDemo")
+      lab.input(false)
+      check(lab.shown,"edits ignore arrows")
+      const input = named(panel,"sampleEditor")
+      input.forceActiveFocus()
+      key(Qt.Key_A)
+      check(!lab.shown && input.text.length === 1,"first edit dismisses")
+      panel.set("typingEffect","collapseTag")
+      lab.run("switchDemo")
+      key(Qt.Key_B)
+      check(lab.shown && lab.tag,"collapse on input")
+      panel.go(0,"quick")
+      break
+    }
+    case 92:
+      named(panel,"style").forceActiveFocus()
+      key(Qt.Key_F1)
+      break
+    case 93: {
+      const btn = named(panel.Window.window.contentItem,"trySetting")
+      check(!!btn && btn.visible,"F1 contextual help")
+      events.mouseClick(btn,btn.width/2,btn.height/2,Qt.LeftButton,0,0)
+      check(panel.trial,"trial opened")
+      panel.set("style","hud")
+      check(panel.opts.style === "hud" && panel.controller.options.style !== "hud","trial preview")
+      panel.endTrial(false)
+      check(panel.section === "quick" && panel.opts.style !== "hud","trial cancel")
+      panel.go(0,"interfacePage")
+      break
+    }
+    case 94:
+      panel.set("density","comfortable")
+      panel.set("helpLevel","fullHelp")
+      panel.set("rememberPage",true)
+      check(panel.prefs.lastPage.page === "interfacePage","page memory")
+      break
+    case 95:
+      panel.resetSection()
+      check(!panel.opts.rememberPage && panel.opts.density === "regular" && panel.opts.hideOnType,"isolated reset")
+      panel.prefs.history(false)
+      check(panel.opts.density === "comfortable","undo reset")
+      panel.navigate("changed")
+      break
+    case 96:
+      panel.navigate("recentChanges")
+      break
+    case 97:
+      key(Qt.Key_Left,Qt.AltModifier)
+      check(panel.section === "changed","history back")
+      key(Qt.Key_Right,Qt.AltModifier)
+      check(panel.section === "recentChanges","history forward")
+      panel.set("settingsMode","basicMode")
+      check(panel.basic && panel.section === "quick","basic mode")
+      break
+    case 98:
+      panel.width = 500
+      panel.height = 466
+      panel.go(1,"cursor")
+      break
+    case 99:
+      panel.width = 792
+      panel.height = 600
+      panel.prefs.apply(snapshot,true)
+      panel.go(0,"")
+      break
+    case 101:
+      panel.mapValue("workspaces","2",{style:"ring",typingEffect:"quickFade"})
+      panel.go(4,"profileList")
+      check(panel.sourceFor("style").value === "ring","active profile source")
+      panel.explain("style")
+      break
+    case 102:
+      key(Qt.Key_Escape)
+      panel.prefs.apply(snapshot,true)
+      panel.go(0,"")
+      panel.search()
+      break
+    case 103:
+      for (const c of "REHCJH") key(c.charCodeAt(0))
+      key(Qt.Key_Return)
+      break
+    case 104:
+      check(panel.section === "cursor","wrong layout search")
+      panel.set("rightClick","contextMenu")
+      panel.go(0,"quick")
+      break
+    case 105: {
+      const target = named(panel,"hideOnType")
+      events.mouseClick(target,target.width/2,target.height/2,Qt.RightButton,Qt.NoModifier,0)
+      check(!panel.opts.hideOnType && named(panel.Window.window.contentItem,"trySetting").visible,"right-click menu")
+      key(Qt.Key_Escape)
+      panel.prefs.apply(snapshot,true)
+      panel.go(0,"")
+      break
+    }
+    case 107:
       return true
     }
     return false

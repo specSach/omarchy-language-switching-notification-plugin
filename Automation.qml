@@ -206,6 +206,7 @@ Item {
       if (auto.options.memory !== "disabled" || Object.keys(auto.options.profiles).length) focus.restart()
     }
     function onRawEvent(event) {
+      if (event.name === "workspacev2" || event.name === "activespecial") auto.host.sensors.forget()
       if (event.name === "closewindow") delete auto.memory["w:0x"+event.data]
       if (event.name === "activewindowv2") {
         auto.epoch++

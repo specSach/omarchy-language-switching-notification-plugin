@@ -12,20 +12,30 @@ Item {
   property int step: 1
   readonly property int value: panel.opts[option]
   readonly property var limits: Config.numbers[option]
-  readonly property bool stacked: width < Style.space(350)
+  readonly property bool stacked: width < Style.space(350) || title.implicitWidth + Style.space(250) > width
   objectName: option
   width: parent.width
-  height: panel.rowHeight + (stacked ? Style.space(24) : 0)
-  MouseArea { anchors.fill: parent; acceptedButtons: Qt.RightButton; onClicked: row.panel.resetOption(row.option) }
+  readonly property int controlHeight:panel.rowHeight + (stacked ? panel.rowHeight : 0)
+  height: controlHeight + (note.visible ? note.implicitHeight : 0)
+  MouseArea { anchors.fill: parent; acceptedButtons: Qt.RightButton; onClicked: row.panel.context(row.option) }
+  Info { id:info; panel:row.panel; option:row.option; y:(panel.rowHeight-height)/2 }
+  Label {
+    id:note
+    visible:row.panel.opts.helpLevel === "fullHelp"
+    x:title.x; width:row.width-x; y:row.controlHeight
+    text:info.description; color:row.panel.muted; wrapMode:Text.Wrap
+    font.pixelSize:Style.font.bodySmall; bottomPadding:Style.space(6)
+  }
   function put(n) {
     const v = Math.max(limits[1], Math.min(limits[2], n))
     if (v !== value) panel.set(option, v)
   }
   Label {
     id: title
-    x: Style.space(9)
+    x: info.width+Style.space(3)
+    width:Math.min(implicitWidth,row.width-x)
     text: row.panel.t(row.option)
-    height: row.stacked ? Style.space(24) : row.height
+    height: row.panel.rowHeight
   }
   Ui.PanelSlider {
     id: slider
@@ -33,7 +43,7 @@ Item {
     anchors.leftMargin: row.stacked ? title.x : Math.max(row.width * 0.43, title.x + title.width + Style.space(8))
     anchors.right: field.left
     anchors.rightMargin: Style.space(14)
-    anchors.bottom: parent.bottom
+    y:row.controlHeight-height
     height: row.panel.rowHeight
     minimum: row.limits[1]
     maximum: row.limits[2]
@@ -51,7 +61,7 @@ Item {
     Accessible.onDecreaseAction: row.put(value - step)
     onActiveFocusChanged: row.panel.follow(slider)
     onDraggingChanged: if (dragging) row.panel.prefs.begin(); else row.panel.prefs.end()
-    onRightClicked: row.panel.resetOption(row.option)
+    onRightClicked: row.panel.context(row.option)
     onMoved: n => { slider.forceActiveFocus(); row.put(Math.round(n / step) * step) }
     Keys.onLeftPressed: row.put(value - step)
     Keys.onRightPressed: row.put(value + step)
