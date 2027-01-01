@@ -6,6 +6,7 @@ import qs.Commons
 import "." as Local
 import "Config.js" as Config
 import "Placement.js" as Placement
+import "Anchors.js" as Anchors
 
 PanelWindow {
   id: panel
@@ -15,7 +16,9 @@ PanelWindow {
   readonly property string mode: controller.previewing ? options.style : Config.profile(options, controller.app, controller.fullscreen)
   readonly property var view: controller.viewFor(screen?.name || "")
   readonly property var visibleRows: view?.rows.map(row => row.kind) || []
-  readonly property bool opened: requested && mode !== "hide" && visibleRows.length > 0
+  readonly property string placement: controller.sensors.placement(options)
+  readonly property bool waiting: controller.sensors.firstFrame && ["pointer","caret"].includes(options.placement)
+  readonly property bool opened: requested && !waiting && placement !== "hide" && mode !== "hide" && visibleRows.length > 0
   readonly property bool floating: options.placement !== "grid" || options.zones.length > 0 || options.avoidPointer || options.avoidNotices
   readonly property var reserved: options.respectBar && screen ? Hyprland.monitorFor(screen)?.lastIpcObject?.reserved || [0,0,0,0] : [0,0,0,0]
   readonly property string position: options.position
@@ -40,7 +43,7 @@ PanelWindow {
   property real progress: 0
   property string effect: "auto"
   function localPoint(point) {
-    return point && screen ? {x:point.x-screen.x-reserved[0], y:point.y-screen.y-reserved[1], h:point.h || 0} : null
+    return Anchors.local(point,screen,reserved)
   }
   readonly property var blocks: {
     const result = []
@@ -54,8 +57,7 @@ PanelWindow {
       const levels = controller.overlayLayers[screen.name]?.levels || {}
       for (const l of [...(levels["2"] || []), ...(levels["3"] || [])]) {
         if (/osk|wvkbd|squeekboard|onboard|maliit|virtual-keyboard/i.test(l.namespace)) {
-          const p = localPoint(l)
-          result.push({x:p.x,y:p.y,w:l.w,h:l.h})
+          result.push({x:l.x-screen.x-reserved[0],y:l.y-screen.y-reserved[1],w:l.w,h:l.h})
         } else if (options.avoidOsd && l.namespace === "omarchy-osd" && l.w >= width-2 && l.h >= height-2) {
           result.push({x:width*0.3,y:height*0.8,w:width*0.4,h:height*0.2})
         }
@@ -86,7 +88,7 @@ PanelWindow {
     easing.type: Easing.Bezier
     easing.bezierCurve: Config.curve(panel.options)
   }
-  visible: opened || progress > 0
+  visible: !waiting && placement !== "hide" && (opened || progress > 0)
   color: "transparent"
   WlrLayershell.namespace: floating ? "language-nt-overlay" : "omarchy-osd"
   WlrLayershell.layer: WlrLayer.Overlay
@@ -137,11 +139,13 @@ PanelWindow {
       x:panel.leftEdge ? 0 : panel.rightEdge ? parent.width-width*fit : (parent.width-width*fit)/2,
       y:panel.topEdge ? gap : panel.bottomEdge ? parent.height-height*fit-gap : (parent.height-height*fit)/2
     }) : Placement.place(options,parent.width,parent.height,width*fit,height*fit,
-      panel.localPoint(host.sensors.pointer),panel.localPoint(host.sensors.caret),panel.blocks,Style.fontScale)
+      panel.localPoint(host.sensors.pointer),panel.localPoint(panel.placement === "recent" ? host.sensors.recent : host.sensors.caret),
+      panel.blocks,Style.fontScale,panel.placement === "recent" ? "caret" : panel.placement)
     property real px: point.x
     property real py: point.y
     component Glide: NumberAnimation {
-      duration: card.moving && panel.progress === 1 && card.options.followPointer ? Style.duration(65) : 0
+      duration: card.moving && panel.progress === 1 && panel.placement === "pointer" && card.options.followPointer
+        && !card.host.sensors.pending ? Style.duration(65) : 0
       easing.type: Easing.OutCubic
     }
     Behavior on px { Glide {} }

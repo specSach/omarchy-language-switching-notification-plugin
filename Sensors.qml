@@ -4,42 +4,127 @@ import Quickshell.Io
 import Quickshell.Services.UPower
 import Quickshell.Hyprland
 import qs.Commons
+import "Anchors.js" as Anchors
 
 Item {
   id: sensors
   required property var host
   property var pointer: null
   property var caret: null
+  property var recent: null
+  property var accessible: null
+  property string caretSource: "unchecked"
+  property string lastFallback: ""
+  property string bridge: "unchecked"
+  readonly property bool listening: access.running
+  property int generation: 0
+  property bool pending: false
+  property bool firstFrame: false
+  property bool needCaret: false
+  property bool waitingAccess: false
+  property bool waitingQuery: false
+  property var sampledPointer: null
+  property var sampledCaret: null
+  property double sampledAt: 0
   property var notices: ({})
   property bool follow: false
   property double lastSound: 0
   readonly property var options: host.options
   readonly property string helper: decodeURIComponent(Qt.resolvedUrl("helpers/position.py").toString().replace(/^file:\/\//,""))
-  readonly property bool accessEnabled: !host.locked && (options.insertMode || options.placement === "caret"
-    || [options.screens,options.profiles].some(m => Object.values(m).some(v => v?.placement === "caret")))
-  function sample() {
-    const outputs = options.activeMonitorOnly ? [host.output] : host.monitors
-    const views = outputs.map(name => host.forOutput(name))
-    follow = views.some(o => o.placement === "pointer" && o.followPointer)
-    if (views.some(o => o.placement === "pointer" || o.avoidPointer)) {
-      pointer = null
-      if (!query.running) query.running = true
-    }
-    if (views.some(o => o.avoidNotices) && !probe.running) probe.running = true
+  readonly property bool caretEnabled: options.placement === "caret"
+    || [options.screens,options.profiles].some(m => Object.values(m).some(v => v?.placement === "caret"))
+  readonly property bool accessEnabled: !host.locked && (options.insertMode || caretEnabled)
+  Process {
+    running: sensors.caretEnabled && !sensors.host.locked
+    command: ["bash",sensors.helper.replace(/position\.py$/,"caret.sh"),"load"]
+    onExited: code => sensors.bridge = code === 0 ? "connected" : "missing"
   }
+  function placement(o) {
+    return Anchors.resolve(o,caret,recent,pointer,sampledAt)
+  }
+  function sample(keep) {
+    const outputs = options.activeMonitorOnly || host.exampleOutput ? [host.output] : host.monitors
+    const views = outputs.map(name => host.forOutput(name))
+    const opening = !keep || firstFrame
+    generation++
+    deadline.stop()
+    needCaret = views.some(o => o.placement === "caret")
+    follow = views.some(o => o.placement === "pointer" && o.followPointer)
+    const needPointer = views.some(o => o.placement === "pointer" || o.avoidPointer)
+    if (views.some(o => o.avoidNotices) && !probe.running) probe.running = true
+    pending = needCaret || needPointer
+    firstFrame = opening && pending
+    if (!pending) return
+    sampledPointer = null
+    sampledCaret = null
+    waitingQuery = true
+    waitingAccess = needCaret && access.running
+    if (waitingAccess) access.write(generation + "\n")
+    deadline.restart()
+    request()
+  }
+  function request() {
+    if (!pending || !waitingQuery || query.running || query.ticket === generation) return
+    query.ticket = generation
+    query.command = needCaret ? ["hyprctl","--batch","j/language-nt-caret;j/cursorpos"] : ["hyprctl","-j","cursorpos"]
+    query.running = true
+  }
+  function finish() {
+    if (!pending) return
+    deadline.stop()
+    sampledAt = Date.now()
+    // Keep an already visible card in place if a repeat query times out.
+    if (sampledPointer || firstFrame) pointer = sampledPointer
+    if (needCaret) {
+      caret = sampledCaret || (!waitingAccess && accessible?.ticket === generation ? accessible : null)
+      caretSource = sampledCaret ? "Wayland" : caret ? "AT-SPI" : "unavailable"
+      if (caret) recent = Object.assign({},caret,{time:sampledAt})
+      lastFallback = caret ? "" : waitingQuery || waitingAccess ? "timedOut"
+        : bridge === "missing" && !listening ? "noSources" : "noRectangle"
+    }
+    pending = false
+    firstFrame = false
+  }
+  function cancel() {
+    generation++
+    deadline.stop()
+    pending = false
+    firstFrame = false
+  }
+  Timer { id: deadline; interval: 90; onTriggered: sensors.finish() }
   function parse(text) {
     try { return JSON.parse(text) } catch (_) { return {} }
   }
-  function point(data) { return Number.isFinite(data?.x) && Number.isFinite(data?.y) ? data : null }
   Process {
     id: query
-    command: ["hyprctl","-j","cursorpos"]
-    stdout: StdioCollector { waitForEnd: true; onStreamFinished: sensors.pointer = sensors.point(sensors.parse(text)) }
+    property int ticket: -1
+    onRunningChanged: if (!running) Qt.callLater(sensors.request)
+    stdout: StdioCollector {
+      waitForEnd: true
+      onStreamFinished: {
+        if (!sensors.pending || query.ticket !== sensors.generation) return
+        const parts = text.trim().split(/\n\s*\n/)
+        sensors.sampledPointer = Anchors.point(sensors.parse(parts.pop()))
+        sensors.waitingQuery = false
+        if (sensors.needCaret) {
+          sensors.bridge = parts[0]?.startsWith("{") ? "connected" : "missing"
+          sensors.sampledCaret = Anchors.point(sensors.parse(parts[0]))
+          if (sensors.sampledCaret) sensors.waitingAccess = false
+        }
+        if (!sensors.waitingAccess) sensors.finish()
+      }
+    }
   }
+  Timer { interval: 500; running: query.running; onTriggered: query.running = false }
   Process {
-    running: sensors.follow && sensors.host.showing && !sensors.host.locked
+    running: sensors.follow && sensors.host.showing && !sensors.firstFrame && !!sensors.pointer && !sensors.host.locked
     command: ["python3","-I",sensors.helper,"follow"]
-    stdout: SplitParser { onRead: data => sensors.pointer = sensors.point(sensors.parse(data)) }
+    stdout: SplitParser {
+      onRead: data => {
+        const p = Anchors.point(sensors.parse(data))
+        if (p && !sensors.pending) sensors.pointer = p
+      }
+    }
   }
   Process {
     id: probe
@@ -49,20 +134,34 @@ Item {
   Process {
     id: access
     running: sensors.accessEnabled
+    stdinEnabled: true
     command: ["python3","-I",sensors.helper,"access"]
-    onRunningChanged: if (!running) sensors.caret = null
+    onRunningChanged: if (!running) sensors.accessible = null
     stdout: SplitParser {
       onRead: data => {
         const info = sensors.parse(data)
-        const pid = Hyprland.activeToplevel?.lastIpcObject?.pid
-        if (pid && pid !== info.pid) { sensors.caret = null; return }
-        sensors.caret = sensors.point(info)
-        if (sensors.options.insertMode && typeof info.overwrite === "boolean")
+        if (info.ticket && info.ticket !== sensors.generation) return
+        const win = Hyprland.activeToplevel?.lastIpcObject
+        if (info.privateField) sensors.recent = null
+        if (info.ticket && sensors.pending && sensors.waitingAccess) {
+          const point = Anchors.fromAccess(info,win)
+          sensors.accessible = point ? Object.assign({},point,{ticket:info.ticket}) : null
+          sensors.waitingAccess = false
+          if (!sensors.waitingQuery) sensors.finish()
+        }
+        if (win?.pid === info.pid && sensors.options.insertMode && typeof info.overwrite === "boolean")
           sensors.host.insert(info.overwrite)
       }
     }
   }
-  Connections { target: Hyprland; function onActiveToplevelChanged() { sensors.caret = null } }
+  function forget() {
+    if (pending || host.showing && (needCaret || follow)) host.dismiss()
+    accessible = null
+    recent = null
+    caret = null
+  }
+  Connections { target: Hyprland; function onActiveToplevelChanged() { sensors.forget() } }
+  onAccessEnabledChanged: if (!accessEnabled) forget()
   function play(kind, on, test) {
     const o = options
     if ((!test && !o.soundEnabled) || !o.volume || host.locked || player.running || Date.now()-lastSound < 65) return

@@ -12,6 +12,7 @@ const sounds = ["click", "key", "pop", "beep", "custom", "silent"]
 const effects = ["auto", "slide", "zoom", "fade"]
 const choices = { style: styles, position: positions, material: materials, motion: ["liquid", "slide", "roll", "fade"],
   placement: ["grid","free","pointer","caret"], side: ["auto","below","above","right","left"],
+  caretFallback: ["pointer","recent","grid","free","hide"],
   enterEffect: effects, exitEffect: effects, direction: ["auto","up","down","left","right"],
   easing: ["standard","softCurve","linear","bezier"],
   layoutSound: sounds, capsSound: sounds, numSound: sounds, offSound: sounds,
@@ -29,7 +30,7 @@ const numbers = {
   animationOut: [110, 0, 280], animationSwitch: [190, 0, 280], lockDuration: [1200, 250, 10000]
 }
 const switches = {
-  snap: true, followPointer: false, avoidPointer: false, avoidNotices: false, avoidDock: true,
+  autoCheck: true, snap: true, followPointer: false, avoidPointer: false, avoidNotices: false, avoidDock: true,
   avoidOsd: true, respectBar: true, customLook: false, hidden: false,
   soundEnabled: false, differentOff: false, scrollLock: false, insertMode: false,
   keyboardConnected: false, keyboardDisconnected: false, keyboardBattery: false, mouseBattery: false,
@@ -41,7 +42,7 @@ const switches = {
 }
 const paints = ["backgroundColor","textColor","accentColor","borderColor"]
 const maps = ["aliases","colors","titles","glyphs","profiles","screens","userPresets","themes"]
-const globals = ["settingsLanguage","uiLanguage","monitor","activeMonitorOnly","showOnStartup","soundEnabled",
+const globals = ["autoCheck","settingsLanguage","uiLanguage","monitor","activeMonitorOnly","showOnStartup","soundEnabled",
   "volume","layoutSound","capsSound","numSound","offSound","differentOff","customSound",
   "keyboardConnected","keyboardDisconnected","scrollLock","insertMode","keyboardBattery","mouseBattery","batteryThreshold"]
 const icons = ["󰌌","󰍹","󰊗","󰆍","󰈙","󰖔","󰏘","󰒓","󰈹","󰘦","󰐊","󰍉"]

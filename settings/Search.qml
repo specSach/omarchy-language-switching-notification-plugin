@@ -22,14 +22,14 @@ Controls.Popup {
     [0,"","preset style material size uiLanguage showIcon showLabel showAllLayouts"],
     [0,"palette","customLook backgroundColor accentColor borderColor textColor opacity outlineWidth followSystemCorners cornerSize textSize iconSize paddingSize"],
     [0,"layouts","aliases colors titles glyphs"],[0,"presets","name presetImport"],
-    [1,"","placement move snap freeX freeY side pointerGap followPointer activeMonitorOnly monitor marginX marginY"],
+    [1,"","placement move snap freeX freeY side pointerGap followPointer caretFallback activeMonitorOnly monitor marginX marginY"],
     [1,"avoidance","respectBar avoidDock avoidOsd avoidPointer avoidOverlaps avoidNotices"],[1,"zones",""],[1,"screens",""],
     [2,"","animationsEnabled motion displayDuration adaptiveSpeed adaptiveTimer combineLayout smoothResize animationIn animationOut animationSwitch rowMotion fadeNames progress"],
     [2,"tuning","enterEffect exitEffect direction easing x1 y1 x2 y2 zoom travel slow replay"],
     [3,"","capsLock numLock lockDuration combineLocks lockColors layoutLocks"],
     [3,"devices","scrollLock insertMode keyboardConnected keyboardDisconnected keyboardBattery mouseBattery batteryThreshold"],
     [3,"sounds","soundEnabled volume layoutSound capsSound numSound differentOff offSound customSound"],
-    [4,"","smart fullscreen games showOnStartup"],[4,"apps","appId"],[4,"themes",""],[4,"about","diagnose"]
+    [4,"","smart fullscreen games showOnStartup"],[4,"apps","appId"],[4,"themes",""],[4,"news",""],[4,"about","updates autoCheck diagnose"]
   ]
   function results(query) {
     const matches = []
@@ -39,6 +39,8 @@ Controls.Popup {
           catalogs.englishStrings[key],catalogs.englishStrings["panel."+key]]
         if (key === "placement") words.push("свободный free курсор мышь pointer caret grid сетка")
         if (key === "style") words.push("keycap underline split micro classic status terminal dot typography dynamic minimal")
+        if (key === "news") words.push("история изменений changelog")
+        if (key === "updates") words.push("обновить github update")
         if (words.join(" ").toLowerCase().includes(query.trim().toLowerCase()))
           matches.push({key,tab,page})
       }

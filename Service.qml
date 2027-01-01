@@ -10,6 +10,7 @@ import "LayoutModel.js" as Model
 import "Config.js" as Config
 import "Locks.js" as Locks
 import "Timeline.js" as Timeline
+import "Releases.js" as Releases
 
 Item {
   id: root
@@ -86,6 +87,8 @@ Item {
   Local.Preferences { id: store; directory: root.home }
   WatchedFile { id: themeName; path: Commons.Color.stateHome + "/omarchy/current/theme.name" }
   Local.Sensors { id: sources; host: root }
+  Local.Updates { id: updater; host: root }
+  readonly property var updates: updater
   property string message: ""
   function extra(title, detail) {
     const opts = Config.resolve(store.values,target,activeApp,theme)
@@ -171,7 +174,7 @@ Item {
     if (card) lockCard = card
     sourceDevice = source
     if (!preview) sources.play(kind || "layout", !kind || !!card.device[kind+"Lock"], false)
-    sources.sample()
+    sources.sample(keep)
     if (!kind || !keep) demoIndex = demo === undefined ? -1 : demo
     views = next
     showing = true
@@ -188,7 +191,7 @@ Item {
     if (!primary) { dismiss(); return }
     schedule(now)
   }
-  function dismiss() { hide.stop(); showing = false }
+  function dismiss() { hide.stop(); showing = false; sources.cancel() }
   function preview() { reveal(null, true) }
   function demo() {
     const current = showing && rows.includes("layout") ? selection : index
@@ -207,7 +210,7 @@ Item {
     else if (initialized) refresh()
   }
   onMonitorsChanged: if (showing && !monitors.includes(output)) dismiss()
-  onSettingsOpenChanged: if (!settingsOpen) { store.end(); store.flush() }
+  onSettingsOpenChanged: if (!settingsOpen) { store.end(); store.flush() } else Qt.callLater(updater.opened)
   Loader {
     active: root.settingsOpen
     sourceComponent: Local.Settings { controller: root }
@@ -234,7 +237,12 @@ Item {
       return "ok"
     }
     function status(): string {
-      return JSON.stringify({ visible: root.showing, language: strings.language, version:"2.0.0",
+      return JSON.stringify({ visible: root.showing && root.views.some(v => v.active &&
+          (!sources.firstFrame || !["pointer","caret"].includes(root.forOutput(v.name).placement)) &&
+          sources.placement(root.forOutput(v.name)) !== "hide"), language: strings.language, version:Releases.current,
+        updateAvailable:updater.available, latest:updater.latest, updateError:updater.problem,
+        caretSource:sources.caretSource, fallbackReason:sources.lastFallback, bridge:sources.bridge, access:sources.listening,
+        effectivePlacement:sources.placement(root.currentOptions),
         placement: root.currentOptions.placement, caretAvailable: !!sources.caret, theme: root.theme,
         settingsLanguage: root.options.settingsLanguage,
         caption: strings.t("layout"), labels: root.codes, selected: root.index, style: root.options.style,

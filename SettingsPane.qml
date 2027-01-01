@@ -13,6 +13,7 @@ BorderSurface {
   id: pane
   required property var controller
   readonly property var prefs: controller.preferences
+  readonly property var updates: controller.updates
   property string section: ""
   property string scope: ""
   property string subject: ""
@@ -23,7 +24,7 @@ BorderSurface {
   readonly property var opts: !scope ? controller.options : Config.resolve(prefs.values,
     scope === "screens" ? subject : "", scope === "profiles" ? subject : "", controller.theme || "")
   readonly property bool mapping: tab === 1 && (!section || section === "zones")
-  readonly property bool showSample: !mapping && !["about","themes","screens","apps","devices","sounds","avoidance"].includes(section)
+  readonly property bool showSample: !mapping && !["news","about","themes","screens","apps","devices","sounds","avoidance"].includes(section)
   readonly property var applicationNames: controller.applications || []
   readonly property color ink: Commons.Color.popups.text
   readonly property color accent: Commons.Color.accent
@@ -69,6 +70,7 @@ BorderSurface {
     scope = group || ""
     subject = id || ""
     section = next
+    if (next === "news") updates.markRead()
     preview.reset(!!next)
     scroll.contentY = 0
     pane.forceActiveFocus()
@@ -100,7 +102,10 @@ BorderSurface {
     if (bound && !("themes" in changes)) next.themes = Object.assign({},next.themes,{[name]:overrides})
     return scope ? mapValue(scope,subject,Object.keys(next).length ? next : undefined) : prefs.apply(next,false)
   }
-  function savePosition(x,y) { write({placement:"free",freeX:x,freeY:y}) }
+  function savePosition(x,y) {
+    if (opts.placement === "caret" && opts.caretFallback === "free") write({freeX:x,freeY:y})
+    else write({placement:"free",freeX:x,freeY:y})
+  }
   function resetOption(key) { if (key !== "preset") write({[key]:undefined}) }
   function set(key, value) {
     if (key === "preset") write(Config.presetData(opts,value))
@@ -112,7 +117,7 @@ BorderSurface {
   }
   function choose(anchor, key) { picker.show(anchor, key) }
   function action(key) {
-    if (key === "about") navigate("about")
+    if (key === "about" || key === "news") navigate(key)
     else if (key === "undo" || key === "redo") prefs.history(key === "redo")
     else if (key === "open") {
       prefs.flush()
@@ -151,7 +156,7 @@ BorderSurface {
     }
     let target = find(form,highlight)
     if (!target || !target.visible) {
-      const groups = {freeX:"placement",freeY:"placement",snap:"placement",move:"placement",side:"placement",
+      const groups = {freeX:"placement",freeY:"placement",snap:"placement",move:"placement",side:"placement",caretFallback:"placement",
         pointerGap:"placement",followPointer:"placement",marginX:"placement",marginY:"placement",monitor:"activeMonitorOnly",
         showIcon:"style",showLabel:"style",showAllLayouts:"style",cornerSize:"followSystemCorners",
         x1:"easing",x2:"easing",y1:"easing",y2:"easing",batteryThreshold:"keyboardBattery",offSound:"differentOff"}

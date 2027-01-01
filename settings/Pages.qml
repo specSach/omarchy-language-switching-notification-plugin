@@ -11,7 +11,8 @@ Loader {
   readonly property var opts: panel.opts
   sourceComponent: !panel.section ? [appearance,positionPage,motion,indicators,behavior][panel.tab]
     : ({palette:palettePage,layouts:layoutsPage,avoidance:avoidancePage,zones:zonesPage,
-        profile:profilePage,tuning:tuningPage,devices:devicesPage,sounds:soundsPage})[panel.section] || libraryPage
+        profile:profilePage,tuning:tuningPage,devices:devicesPage,sounds:soundsPage,news:newsPage})[panel.section] || libraryPage
+  Component { id: newsPage; News { panel: pages.panel } }
   Component { id: libraryPage; Library { panel: pages.panel } }
   component Note: Label {
     x: Style.space(9)
@@ -184,7 +185,11 @@ Loader {
     Pick { option:"side" }
     Range { option:"pointerGap"; unit:"px" }
     Check { option:"followPointer"; visible: pages.opts.placement === "pointer" }
-    Note { visible: pages.opts.placement === "caret"; text: pages.panel.t("caretHint") }
+    Pick { option:"caretFallback"; visible: pages.opts.placement === "caret" }
+    Note {
+      visible: pages.opts.placement === "caret"
+      text: pages.panel.t(pages.opts.caretFallback === "recent" ? "recentHint" : "caretHint")
+    }
   }
   component More: Column {
     id: group

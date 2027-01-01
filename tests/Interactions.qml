@@ -70,7 +70,9 @@ Item {
       check(panel.tab === 1, "section shortcut")
       break
     case 4:
-      for (let i=0; i<5; ++i) key(Qt.Key_Tab)
+      const currentCell = named(panel,"grid.bottom-right")
+      for (let i=0; i<10 && !currentCell.activeFocus; ++i) key(Qt.Key_Tab)
+      check(currentCell.activeFocus,"grid tab navigation")
       key(Qt.Key_Left)
       check(panel.opts.position === "bottom" && !named(panel, "marginX").visible, "monitor navigation")
       break
@@ -272,6 +274,43 @@ Item {
       break
     case 43:
       check(!panel.prefs.saving && !panel.prefs.problem, "restored fixture")
+      Style.reduceMotion = false
+      Style.cornerRadius = 10
+      panel.navigate("news")
+      break
+    case 44:
+      check(!panel.updates.unread,"unread marker")
+      click("release.2.0.0")
+      break
+    case 46:
+      check(named(panel,"release.2.0.0").Accessible.expanded,"release accordion")
+      panel.navigate("about")
+      break
+    case 47:
+      click("updates")
+      check(panel.updates.available,"update action")
+      break
+    case 48:
+      click("installRelease")
+      check(panel.updates.installed === panel.updates.latest,"install action")
+      break
+    case 49:
+      panel.locate("caretFallback",1,"")
+      panel.set("placement","caret")
+      break
+    case 51:
+      check(named(panel,"caretFallback").activeFocus,"caret search focus")
+      click("caretFallback")
+      check(!!named(panel.Window.window.contentItem,"entry.recent"),"caret menu")
+      key(Qt.Key_Down)
+      key(Qt.Key_Return)
+      check(panel.opts.caretFallback === "recent","caret fallback: "+panel.opts.caretFallback)
+      panel.set("caretFallback","free")
+      panel.savePosition(21,72)
+      check(panel.opts.placement === "caret" && panel.opts.freeX === 21,"edit free fallback without changing mode")
+      panel.prefs.apply(snapshot,true)
+      break
+    case 54:
       return true
     }
     return false

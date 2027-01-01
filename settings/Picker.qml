@@ -13,7 +13,7 @@ Controls.Popup {
   readonly property bool styles: option === "style"
   readonly property bool presets: option === "preset"
   readonly property bool actions: option === "more"
-  readonly property var values: actions ? ["import", "export", "open", "undo","redo","about","reset"]
+  readonly property var values: actions ? ["import", "export", "open", "undo","redo","news","about","reset"]
     : presets ? Object.keys(Config.presets).concat(Object.keys(panel.opts.userPresets))
     : option === "monitor" ? [""].concat(panel.controller.monitors)
     : Config.choices[option] || []
@@ -102,7 +102,7 @@ Controls.Popup {
         x: Style.space(12)
         height: parent.height
         visible: popup.actions
-        text: ["󰇚", "󰕒", "󰘦","󰕌","󰑎","󰋽", "󰦛"][entry.index] || ""
+        text: ["󰇚", "󰕒", "󰘦","󰕌","󰑎","󰎟","󰋽", "󰦛"][entry.index] || ""
         font.pixelSize: Style.space(17)
         color: entry.ink
       }

@@ -3,6 +3,7 @@ import Quickshell
 import qs.Commons
 import qs.Commons as Commons
 import "../Config.js" as Config
+import "../Releases.js" as Releases
 
 Column {
   id: library
@@ -12,7 +13,7 @@ Column {
   readonly property string theme: panel.controller.theme || ""
   readonly property string map: section === "apps" ? "profiles" : "screens"
   readonly property var identifiers: map === "profiles" ? panel.applicationNames : panel.controller.monitors
-  readonly property string repo: "https://github.com/specSach/omarchy-language-switching-notification-plugin"
+  readonly property string repo: Releases.repo
   property string draft: ""
   property string glyph: Config.icons[0]
   property string editing: ""
@@ -174,14 +175,20 @@ Column {
   Column {
     visible: library.section === "about"
     width: parent.width
-    Note { text: "Language OSD_nt   2.0.0   ·   specSach"; font.bold: true; color: library.panel.accent }
-    Note { text: library.report(); lineHeight: 1.5 }
+    Loader {
+      width: parent.width
+      active: library.section === "about"
+      sourceComponent: UpdateCard { panel: library.panel }
+    }
+    Link { icon: "󰎟"; text: library.panel.t("news"); onClicked: library.panel.navigate("news") }
+    Note { text: library.panel.t("diagnosticTitle"); font.bold: true; color: library.panel.accent }
+    Note { text: visible && library.section === "about" ? library.report() : ""; lineHeight: 1.32 }
     Link {
       objectName: "diagnose"
       icon: "󰆏"
       text: library.panel.t(library.copied ? "copied" : "diagnose")
       onClicked: {
-        Quickshell.clipboardText = "Language OSD_nt 2.0.0\n"+library.report()
+        Quickshell.clipboardText = "Language OSD_nt "+Releases.current+"\n"+library.report()
         library.copied = true
       }
     }
@@ -189,14 +196,18 @@ Column {
       icon: "󰈙"; text: library.panel.t("docs")
       onClicked: Qt.openUrlExternally(library.repo+"/blob/main/README"+(library.opts.settingsLanguage === "ru" ? "" : ".en")+".md")
     }
-    Link { icon: "󰊤"; text: "GitHub"; onClicked: Qt.openUrlExternally(library.repo) }
+    Link { icon: "󰊤"; text: "GitHub · specSach"; onClicked: Qt.openUrlExternally(library.repo) }
     Note { text: "Ctrl+F · "+library.panel.t("search")+"    Ctrl+Z · "+library.panel.t("undo")+"    Ctrl+Shift+Z · "+library.panel.t("redo")+"\n"+library.panel.t("resetHint") }
   }
   function report() {
     const c = panel.controller
-    return [panel.t("keyboardCount")+": "+(c.devices?.length || 0),panel.t("screenCount")+": "+c.monitors.length,
-      panel.t("layout")+": "+c.codes.length,panel.t("style")+": "+opts.style,panel.t("placement")+": "+opts.placement,
-      panel.t("animationsEnabled")+": "+(opts.animationsEnabled && !Style.reduceMotion),
+    const source = c.sensors?.caretSource || "unchecked"
+    return [panel.t("keyboardCount")+": "+(c.devices?.length || 0)+"  ·  "+panel.t("screenCount")+": "+c.monitors.length,
+      panel.t("style")+": "+panel.label("style",opts.style)+"  ·  "+panel.t("placement")+": "+panel.label("placement",opts.placement),
+      panel.t("caretSource")+": "+(["AT-SPI","Wayland"].includes(source) ? source : panel.t(source)),
+      ...(c.sensors?.lastFallback ? [panel.t(c.sensors.lastFallback)] : []),
+      panel.t("bridge")+": "+panel.t(c.sensors?.bridge || "unchecked"),
+      "AT-SPI: "+panel.t(c.sensors?.listening ? "on" : "off"),
       "XKB: "+(c.fastHits || 0)+" / "+(c.reads || 0),"JSON: "+(panel.prefs.problem ? "error" : "OK")].join("\n")
   }
 }

@@ -14,6 +14,20 @@ ShellRoot {
   property string out: Quickshell.env("NT_OUTPUT")
   property var preferences: store
   property var translations: strings
+  property QtObject updates: QtObject {
+    property bool unread: true
+    property bool available: false
+    property string latest: "2.2.0"
+    property string installed: ""
+    property string problem: ""
+    property bool busy: false
+    property double checked: 1798770000000
+    function markRead() { unread = false }
+    function start(install) {
+      if (install) installed = latest
+      available = !install
+    }
+  }
   property var options: Config.resolve(store.values, "", "", theme)
   property var codes: ["EN","RU"]
   property var monitors: ["eDP-1"]

@@ -9,7 +9,10 @@ Item {
   readonly property int current: Config.positions.indexOf(panel.opts.position)
   readonly property int column: current % 3
   readonly property int row: Math.floor(current / 3)
+  readonly property bool caret: panel.opts.placement === "caret"
+  readonly property bool anchored: caret && ["pointer","hide"].includes(panel.opts.caretFallback)
   readonly property bool dragging: panel.opts.placement === "free" || panel.section === "zones"
+    || (caret && panel.opts.caretFallback === "free")
   function move(dx, dy) {
     const col = Math.min(2, Math.max(0, column + dx))
     const line = Math.min(2, Math.max(0, row + dy))
@@ -26,7 +29,7 @@ Item {
     border.color: Util.alpha(root.panel.ink, 0.48)
     border.width: Style.space(2)
     Grid {
-      visible: !root.dragging
+      visible: !root.dragging && !root.anchored
       anchors.fill: parent
       anchors.margins: Style.space(4)
       columns: 3
@@ -39,6 +42,7 @@ Item {
           width: parent.width / 3
           height: parent.height / 3
           readonly property bool chosen: index === root.current
+          objectName: "grid."+modelData
           activeFocusOnTab: chosen || activeFocus
           Accessible.role: Accessible.RadioButton
           Accessible.checked: chosen
@@ -57,6 +61,13 @@ Item {
         }
       }
     }
+    Rectangle {
+      visible: root.anchored && !root.dragging
+      anchors.horizontalCenter: parent.horizontalCenter
+      y: parent.height * 0.3
+      width: Style.space(2); height: Style.space(19)
+      color: root.panel.accent
+    }
     Plugin.LayoutIndicator {
       visible: !root.dragging
       options: root.panel.opts
@@ -66,8 +77,8 @@ Item {
       scale: Math.min(0.52, screen.width * 0.3 / width, screen.height * 0.18 / height)
       readonly property real gapX: Style.space(8) + options.marginX * screen.width / 1600
       readonly property real gapY: Style.space(8) + options.marginY * screen.height / 900
-      x: gapX + root.column * (screen.width - width * scale - 2 * gapX) / 2
-      y: gapY + root.row * (screen.height - height * scale - 2 * gapY) / 2
+      x: root.anchored ? (screen.width-width*scale)/2 : gapX + root.column * (screen.width - width * scale - 2 * gapX) / 2
+      y: root.anchored ? screen.height*0.3+Style.space(27) : gapY + root.row * (screen.height - height * scale - 2 * gapY) / 2
       Behavior on x { NumberAnimation { duration: Style.duration(160); easing.type: Easing.OutCubic } }
       Behavior on y { NumberAnimation { duration: Style.duration(160); easing.type: Easing.OutCubic } }
     }
@@ -93,7 +104,9 @@ Item {
   Label {
     anchors.bottom: parent.bottom
     anchors.horizontalCenter: parent.horizontalCenter
-    text: root.panel.section === "zones" ? root.panel.t("drawZone") : root.dragging ? root.panel.t("drag")
+    text: root.panel.section === "zones" ? root.panel.t("drawZone") : root.anchored
+      ? root.panel.t("fallback")+" · "+root.panel.label("caretFallback",root.panel.opts.caretFallback)
+      : root.dragging ? root.panel.t("drag")
       : (root.panel.opts.placement === "grid" ? "" : root.panel.t("fallback")+" · ") + root.panel.t("panel." + root.panel.opts.position)
     color: root.panel.muted
     font.pixelSize: Style.font.body

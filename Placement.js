@@ -33,13 +33,14 @@ function avoid(point, width, height, w, h, blocks) {
   // With no legal location, prefer a visible, bounded card.
   return best
 }
-function place(o, width, height, w, h, pointer, caret, extra, scale) {
+function place(o, width, height, w, h, pointer, caret, extra, scale, placement) {
   const dx = width - w, dy = height - h, pos = o.position
   const inside = p => p && p.x >= 0 && p.y >= 0 && p.x < width && p.y < height
-  const anchor = o.placement === "pointer" ? pointer : o.placement === "caret" ? caret : null
+  const mode = placement || o.placement
+  const anchor = mode === "pointer" ? pointer : mode === "caret" ? caret : null
   let x = pos.endsWith("left") ? o.marginX*scale : pos.endsWith("right") ? dx-o.marginX*scale : dx/2
   let y = pos.startsWith("top") ? o.marginY*scale : pos.startsWith("bottom") ? dy-o.marginY*scale : dy/2
-  if (o.placement === "free") {
+  if (mode === "free") {
     x = dx * o.freeX/100
     y = dy * o.freeY/100
   } else if (inside(anchor)) {
