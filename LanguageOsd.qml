@@ -13,13 +13,16 @@ PanelWindow {
   required property var controller
   required property bool requested
   readonly property var options: controller.forOutput(screen?.name || "")
-  readonly property string mode: controller.previewing ? options.style : Config.profile(options, controller.app, controller.fullscreen)
+  readonly property string mode: controller.modeFor(options)
   readonly property var view: controller.viewFor(screen?.name || "")
   readonly property var visibleRows: view?.rows.map(row => row.kind) || []
   readonly property string placement: controller.sensors.placement(options)
-  readonly property bool waiting: controller.sensors.firstFrame && ["pointer","caret"].includes(options.placement)
+  readonly property bool waiting: controller.sensors.firstFrame && (["pointer","caret","adaptive"].includes(options.placement) || options.miniEnabled)
+  readonly property var caretPoint: localPoint(controller.sensors.caret)
+  readonly property bool mini: options.miniEnabled && !!caretPoint && visibleRows.includes("layout") && !controller.automation.policy.other
+  readonly property bool onlyMini: controller.typingPreview || (mini && options.miniReplace && visibleRows.length === 1)
   readonly property bool opened: requested && !waiting && placement !== "hide" && mode !== "hide" && visibleRows.length > 0
-  readonly property bool floating: options.placement !== "grid" || options.zones.length > 0 || options.avoidPointer || options.avoidNotices
+  readonly property bool floating: options.miniEnabled || options.placement !== "grid" || options.zones.length > 0 || options.avoidPointer || options.avoidNotices
   readonly property var reserved: options.respectBar && screen ? Hyprland.monitorFor(screen)?.lastIpcObject?.reserved || [0,0,0,0] : [0,0,0,0]
   readonly property string position: options.position
   readonly property bool topEdge: position.startsWith("top")
@@ -112,6 +115,8 @@ PanelWindow {
   implicitHeight: Math.min(Style.space(250), screen?.height || 260)
   Local.LayoutIndicator {
     id: card
+    visible: !panel.onlyMini
+    warning: !host.previewing && hasLayout ? host.automation.warning : ""
     readonly property var host: panel.controller
     options: panel.options
     mode: panel.mode
@@ -127,7 +132,7 @@ PanelWindow {
     animate: panel.opened && panel.progress > 0
     sequence: host.sequence
     dwell: panel.view?.dwell || 900
-    opacity: panel.progress
+    opacity: panel.progress * remainingOpacity
     transformOrigin: Item.TopLeft
     readonly property real fit: Math.min(1, parent.width/Math.max(1,width),parent.height/Math.max(1,height))
     readonly property bool automatic: panel.effect === "auto" && options.motion !== "fade"
@@ -140,7 +145,8 @@ PanelWindow {
       y:panel.topEdge ? gap : panel.bottomEdge ? parent.height-height*fit-gap : (parent.height-height*fit)/2
     }) : Placement.place(options,parent.width,parent.height,width*fit,height*fit,
       panel.localPoint(host.sensors.pointer),panel.localPoint(panel.placement === "recent" ? host.sensors.recent : host.sensors.caret),
-      panel.blocks,Style.fontScale,panel.placement === "recent" ? "caret" : panel.placement)
+      panel.blocks,Style.fontScale,panel.placement === "recent" ? "caret" : panel.placement,
+      Anchors.windowBox(host.sensors.window,panel.screen,panel.reserved),panel.localPoint(host.sensors.previousPointer))
     property real px: point.x
     property real py: point.y
     component Glide: NumberAnimation {
@@ -152,5 +158,17 @@ PanelWindow {
     Behavior on py { Glide {} }
     x: Math.round(px + width*(fit-scale)/2 + offset*(direction === "left" ? -1 : direction === "right" ? 1 : 0))
     y: Math.round(py + height*(fit-scale)/2 + offset*(direction === "up" ? -1 : direction === "down" ? 1 : 0))
+  }
+  Loader {
+    active: panel.mini && panel.visible && !(panel.options.miniHide && panel.controller.sensors.moved)
+    opacity: panel.progress
+    sourceComponent: Local.MiniTag {
+      options: panel.options
+      code: panel.controller.codes[panel.controller.selection] || ""
+      readonly property var point: Placement.place(Object.assign({},options,{side:"below",smartSide:false,pointerGap:options.miniGap}),
+        panel.width,panel.height,width,height,null,panel.caretPoint,panel.blocks.concat(card.visible ?
+          [{x:card.x,y:card.y,w:card.width*card.scale,h:card.height*card.scale}] : []),Style.fontScale,"caret")
+      x: point.x; y: point.y
+    }
   }
 }

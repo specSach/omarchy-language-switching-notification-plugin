@@ -1,6 +1,12 @@
 // Offline release notes: [category, Russian, English]. Dates are UTC.
 const repo = "https://github.com/specSach/omarchy-language-switching-notification-plugin"
 const releases = [
+  {version:"3.0.0",date:"2027-01-01",notes:[
+    ["added","Виджет раскладки заменяет штатный в той же позиции. ПКМ открывает настройки.","A layout widget replaces the stock one in place. Right-click for Settings."],
+    ["added","Память раскладки, профили рабочих пространств и мини-индикатор у курсора включаются по желанию.","Opt into layout memory, workspace profiles and a tiny caret tag."],
+    ["added","Конструктор, восемь стилей, галерея, обмен кодами и сравнение вариантов.","A designer, eight styles, gallery, sharing codes and side-by-side previews."],
+    ["improved","Избранное, история настроек, диагностика и откат версии доступны из панели.","Favorites, settings history, diagnostics and version rollback are available in the panel."]
+  ]},
   {version:"2.1.0", date:"2027-01-01", notes:[
     ["added","История версий и проверка обновлений прямо в настройках.","Release history and GitHub updates are now in Settings."],
     ["improved","Для курсора ввода можно выбрать резервную позицию. В диагностике виден источник координат.","Choose a fallback for the text caret and see the coordinate source in diagnostics."],

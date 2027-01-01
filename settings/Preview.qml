@@ -82,7 +82,7 @@ Rectangle {
     Plugin.LayoutIndicator {
       id: sampleCard
       anchors.centerIn: parent
-      opacity: stage.phase
+      opacity: stage.phase*remainingOpacity
       anchors.horizontalCenterOffset: stage.distance * (options.direction === "left" ? -1 : options.direction === "right" ? 1 : 0)
       anchors.verticalCenterOffset: stage.distance * (options.direction === "up" || options.direction === "auto" && options.position.startsWith("top") ? -1 : options.direction === "down" || options.direction === "auto" ? 1 : 0)
       scale: Math.min(1, (parent.width - stage.panel.pad) / Math.max(1,width), (parent.height - Style.space(10)) / Math.max(1,height))
@@ -101,7 +101,8 @@ Rectangle {
       caps: stage.caps
       num: stage.num
       labels: stage.panel.labels
-      selection: stage.panel.section === "layouts" ? Math.max(0,labels.indexOf(stage.panel.layoutCode)) : stage.sample % labels.length
+      selection: stage.panel.scope === "languages" ? Math.max(0,labels.indexOf(stage.panel.subject))
+        : stage.panel.section === "layouts" ? Math.max(0,labels.indexOf(stage.panel.layoutCode)) : stage.sample % labels.length
       expanded: recent.running || !!stage.panel.tentativeStyle
       sequence: stage.sequence
       dwell: recent.interval

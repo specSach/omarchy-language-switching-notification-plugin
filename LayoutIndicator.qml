@@ -21,6 +21,10 @@ BorderSurface {
   property int streak: 1
   property int sequence: 0
   property int dwell: 900
+  property string warning: ""
+  readonly property bool alternate: options.designer || Config.styles.indexOf(mode) >= 11
+  readonly property bool bare: !hasKeys && !options.designer && ["floatingText","ring","edge","keyboardMini"].includes(mode)
+  readonly property int warningHeight: warning && hasLayout ? warningText.implicitHeight + gap : 0
   readonly property string latest: rows[rows.length - 1] || ""
   readonly property bool hasLayout: rows.includes("layout")
   readonly property bool hasKeys: rows.includes("caps") || rows.includes("num")
@@ -51,16 +55,16 @@ BorderSurface {
       return ["",Commons.Color.warning,Commons.Color.urgent,Commons.Color.foreground][surface.selection] || ""
     }
   }
-  color: tones.paper
-  radius: Math.min(rounding, height / 2)
-  borderSpec: options.customLook ? Border.flat(tones.outline, Style.space(options.outlineWidth))
+  color: bare ? "transparent" : tones.paper
+  radius: options.designer && options.shape === "square" ? 0 : (options.designer ? options.shape === "capsule" : mode === "island") ? height/2 : Math.min(rounding, height / 2)
+  borderSpec: bare ? Border.flat("transparent",0) : warning ? Border.flat(Commons.Color.warning,Style.space(2)) : options.customLook ? Border.flat(tones.outline, Style.space(options.outlineWidth))
     : Border.surfaceSpec("popups", "border", tones.outline, Math.max(1, Style.space(1)))
   LayoutMirroring.enabled: false
   LayoutMirroring.childrenInherit: true
 
   // The frame follows the target width, not intermediate frames of the pill.
   // A new event retargets the running Behaviors without queuing transitions.
-  property real frameWidth: Math.max(hasLayout ? layoutRow.targetWidth : 0, hasKeys ? keyWidth : 0) + 2 * targetPad
+  property real frameWidth: Math.max(warningHeight ? warningText.implicitWidth : 0,hasLayout ? alternate ? special.implicitWidth : layoutRow.targetWidth : 0, hasKeys ? keyWidth : 0) + 2 * targetPad
   component Resize: NumberAnimation {
     duration: surface.options.smoothResize ? surface.speed : 0
     easing.type: Easing.Bezier
@@ -69,7 +73,7 @@ BorderSurface {
   Behavior on frameWidth { Resize {} }
   Behavior on pad { Resize {} }
   implicitWidth: Math.ceil(frameWidth + borderLeft + borderRight)
-  implicitHeight: Math.ceil(borderTop + borderBottom + 2 * pad + languageSlot.extent + capsSlot.extent + numSlot.extent - gap)
+  implicitHeight: Math.max(1,Math.ceil(borderTop + borderBottom + 2 * pad + languageSlot.extent + capsSlot.extent + numSlot.extent - gap + warningHeight))
   readonly property real innerWidth: Math.max(1, width - borderLeft - borderRight - 2 * pad)
   component Slot: Item {
     id: slot
@@ -96,9 +100,17 @@ BorderSurface {
     id: languageSlot
     kind: "layout"
     y: surface.borderTop + surface.pad
-    naturalHeight: layoutRow.height
+    naturalHeight: surface.alternate ? special.implicitHeight : layoutRow.height
+    Loader {
+      id:special
+      active:surface.alternate
+      anchors.centerIn:parent
+      scale:Math.min(1,parent.width/Math.max(1,width))
+      sourceComponent: Local.AccentRow { card: surface }
+    }
     Local.LayoutRow {
       id: layoutRow
+      visible: !surface.alternate
       anchors.centerIn: parent
       scale: Math.min(1, parent.width / Math.max(1, width))
       options: surface.options
@@ -131,23 +143,58 @@ BorderSurface {
   }
   KeySlot { id: capsSlot; kind: "caps"; y: languageSlot.y + languageSlot.extent }
   KeySlot { id: numSlot; kind: "num"; y: capsSlot.y + capsSlot.extent }
+  Text {
+    id:warningText; visible:surface.warningHeight > 0
+    anchors.horizontalCenter:parent.horizontalCenter
+    y: numSlot.y+numSlot.extent
+    text: "⚠  "+surface.warning; textFormat:Text.PlainText
+    color:tones.readable(tones.paper,Commons.Color.warning)
+    font.family:Style.font.family; font.pixelSize:surface.body; font.bold:true
+  }
   Rectangle {
     id: line
-    visible: surface.options.progress && surface.moving
-    x: surface.pad + surface.borderLeft
+    visible: surface.options.progress && surface.moving && ["line","shrink"].includes(surface.options.progressStyle)
+    x: surface.pad + surface.borderLeft + (surface.options.progressStyle === "shrink" ? (surface.innerWidth-width)/2 : 0)
     y: surface.height - height - surface.borderBottom - 1
     width: surface.innerWidth * fraction
     height: surface.unit(2)
     color: tones.highlight
     property real fraction: 1
+    onFractionChanged: if (outline.visible) outline.requestPaint()
     NumberAnimation { id: countdown; target: line; property: "fraction"; from: 1; to: 0; duration: Style.duration(surface.dwell) }
   }
+  Canvas {
+    id:outline
+    anchors.fill:parent
+    visible:surface.options.progress && surface.moving && ["perimeter","circle"].includes(surface.options.progressStyle)
+    onVisibleChanged: if (visible) requestPaint()
+    onPaint: {
+      const ctx = getContext("2d")
+      ctx.reset()
+      ctx.strokeStyle = tones.highlight
+      ctx.lineWidth = Math.max(1,surface.unit(2))
+      const d = ctx.lineWidth/2
+      ctx.beginPath()
+      if (surface.options.progressStyle === "circle") {
+        const r = Math.min(surface.unit(5),height/4)
+        ctx.arc(width-r-d,height-r-d,r,-Math.PI/2,Math.PI*(2*line.fraction-0.5))
+      } else {
+        const r = Math.max(0,Math.min(surface.radius-d,width/2-d,height/2-d))
+        const length = Math.max(1,2*(width+height-4*d-4*r)+2*Math.PI*r)
+        ctx.setLineDash([Math.max(0.01,length*line.fraction),length+1])
+        ctx.roundedRect(d,d,width-2*d,height-2*d,r,r)
+      }
+      ctx.stroke()
+    }
+  }
+  readonly property real remainingOpacity: options.progress && moving && options.progressStyle === "dim" ? 0.4+line.fraction*0.6 : 1
   function restart() {
     capsSlot.highlight()
     numSlot.highlight()
-    if (line.visible) countdown.restart()
+    if (options.progress && moving) countdown.restart()
     else countdown.stop()
   }
-  onSequenceChanged: Qt.callLater(restart)
-  onMovingChanged: Qt.callLater(restart)
+  Timer { id:refresh; interval:0; onTriggered:surface.restart() }
+  onSequenceChanged: refresh.restart()
+  onMovingChanged: refresh.restart()
 }

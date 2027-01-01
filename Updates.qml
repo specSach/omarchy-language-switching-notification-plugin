@@ -16,6 +16,15 @@ Item {
   property string operation: ""
   property string installed: ""
   property string ticket: ""
+  property string rollbackTarget: ""
+  function rollback() {
+    if (busy || installed || host.locked || host.preferences.invalidFile || host.preferences.saving) return
+    rollbackTarget = Releases.releases[1].version
+    operation = "installing"
+    problem = ""
+    ticket = String(Date.now())
+    Quickshell.execDetached(["python3","-I",helper,"rollback",Releases.current,rollbackTarget,ticket])
+  }
   readonly property bool unread: seen !== Releases.current
   readonly property bool available: !installed && Releases.newer(latest, Releases.current)
   readonly property bool busy: !!operation
@@ -97,9 +106,10 @@ Item {
     if (operation === "checking" && Releases.valid(reply?.latest)) {
       latest = reply.latest
       checked = Date.now()
-    } else if (operation === "installing" && reply?.installed === latest) installed = latest
+    } else if (operation === "installing" && reply?.installed === (rollbackTarget || latest)) installed = reply.installed
     else problem = reply?.error || "updateFailed"
     ticket = ""
+    rollbackTarget = ""
     operation = ""
     persist()
   }

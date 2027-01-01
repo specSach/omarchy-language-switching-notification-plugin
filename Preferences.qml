@@ -1,6 +1,7 @@
 import QtQuick
 import Quickshell.Io
 import qs.Commons
+import qs.Commons as Commons
 import "Config.js" as Config
 
 Item {
@@ -15,6 +16,40 @@ Item {
   readonly property bool saving: save.running || editing
   property string notice: ""
   property var past: []
+  property var journal: []
+  property bool introduced: false
+  property string diskText: ""
+  readonly property string statePath: directory.endsWith("/omarchy/") ? Commons.Color.stateHome + "/omarchy/" : directory
+  FileView {
+    id: archive
+    path: store.statePath + "osd.language_nt.history.json"
+    blockAllReads: true
+    atomicWrites: true
+    printErrors: false
+    onSaveFailed: store.problem = "history I/O"
+  }
+  function persist() { archive.setText(JSON.stringify({introduced,journal})) }
+  function beforeMigration() {
+    if (diskText && !migration.text()) migration.setText(diskText)
+  }
+  FileView {
+    id:migration
+    path:store.directory+"osd.language_nt.before-v3.json"
+    preload:false
+    blockAllReads:true
+    atomicWrites:true
+    printErrors:false
+    onSaveFailed:store.problem = "backup I/O"
+  }
+  function welcomeDone() { introduced = true; persist() }
+  function clearJournal() { journal = []; persist() }
+  function checkpoint(text) {
+    if (!text || values.historyEnabled === false) return
+    const old = Config.validate(Config.parse(text))
+    if (old.errors.length || JSON.stringify(old.values) === JSON.stringify(values)) return
+    journal = [{time:Date.now(),data:old.values}].concat(journal.slice(0,19))
+    persist()
+  }
   property var future: []
   property bool grouping: false
   property var groupStart: null
@@ -42,6 +77,7 @@ Item {
 
   function read() {
     if (editing || save.running) return
+    diskText = source.text
     const result = Config.validate(Config.parse(source.text))
     invalidFile = result.errors.length > 0
     problem = result.errors.join(", ")
@@ -81,6 +117,14 @@ Item {
     const text = JSON.stringify(values, null, 2) + "\n"
     writer.reload()
     if (writer.text() === text) { editing = false; return }
+    if (writer.text() !== diskText) {
+      source.reread()
+      read()
+      problem = "JSON: external edit"
+      return
+    }
+    checkpoint(diskText)
+    diskText = text
     editing = true
     writer.setText(text)
   }
@@ -125,7 +169,17 @@ Item {
     onSaved: store.notice = "exported"
     onSaveFailed: store.problem = "I/O"
   }
-  Component.onCompleted: read()
+  Component.onCompleted: {
+    read()
+    try {
+      const raw = archive.text()
+      const data = raw && raw.length < 1500000 ? JSON.parse(raw) : {}
+      introduced = data.introduced === true
+      if (Array.isArray(data.journal)) journal = data.journal.slice(0,20).filter(entry =>
+        Number.isFinite(entry?.time) && entry.time > 0 && entry.time <= Date.now() &&
+        JSON.stringify(entry.data || {}).length < 65536 && !Config.validate(entry.data).errors.length)
+    } catch (_) { problem = "history JSON" }
+  }
   Component.onDestruction: if (save.running) flush()
   WatchedFile { id: source; path: store.path; onTextChanged: store.read() }
   Timer {

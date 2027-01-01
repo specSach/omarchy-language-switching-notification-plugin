@@ -33,19 +33,33 @@ function avoid(point, width, height, w, h, blocks) {
   // With no legal location, prefer a visible, bounded card.
   return best
 }
-function place(o, width, height, w, h, pointer, caret, extra, scale, placement) {
+function place(o, width, height, w, h, pointer, caret, extra, scale, placement, win, previous) {
   const dx = width - w, dy = height - h, pos = o.position
   const inside = p => p && p.x >= 0 && p.y >= 0 && p.x < width && p.y < height
   const mode = placement || o.placement
   const anchor = mode === "pointer" ? pointer : mode === "caret" ? caret : null
   let x = pos.endsWith("left") ? o.marginX*scale : pos.endsWith("right") ? dx-o.marginX*scale : dx/2
   let y = pos.startsWith("top") ? o.marginY*scale : pos.startsWith("bottom") ? dy-o.marginY*scale : dy/2
-  if (mode === "free") {
+  if (mode === "window" && win && overlaps(win,{x:0,y:0,w:width,h:height})) {
+    x = win.x + (pos.endsWith("left") ? o.marginX*scale : pos.endsWith("right") ? win.w-w-o.marginX*scale : (win.w-w)/2)
+    y = win.y + (pos.startsWith("top") ? o.marginY*scale : pos.startsWith("bottom") ? win.h-h-o.marginY*scale : (win.h-h)/2)
+  } else if (mode === "free") {
     x = dx * o.freeX/100
     y = dy * o.freeY/100
   } else if (inside(anchor)) {
     const gap = o.pointerGap*scale, line = anchor.h || 0
     let side = o.side === "auto" ? (anchor.y + line + gap <= dy ? "below" : "above") : o.side
+    if (o.side === "auto" && (o.smartSide || o.placement === "adaptive")) {
+      const bounds = win && overlaps(win,{x:anchor.x,y:anchor.y,w:1,h:1}) ? win : {x:0,y:0,w:width,h:height}
+      const room = {above:anchor.y-Math.max(0,bounds.y)-h-gap,below:Math.min(height,bounds.y+bounds.h)-anchor.y-h-gap-line,
+        left:anchor.x-Math.max(0,bounds.x)-w-gap,right:Math.min(width,bounds.x+bounds.w)-anchor.x-w-gap}
+      if (mode === "pointer" && previous) {
+        const vx = anchor.x-previous.x, vy = anchor.y-previous.y
+        if (Math.abs(vx)+Math.abs(vy)>6) room[Math.abs(vx)>Math.abs(vy) ? vx>0?"right":"left" : vy>0?"below":"above"] = -Infinity
+      }
+      const order = mode === "caret" ? ["above","below","right","left"] : ["below","above","right","left"]
+      side = order.find(k => room[k] >= 0) || side
+    }
     // Prefer the opposite side to clamping the card over its own anchor.
     if (side === "right" && anchor.x + gap > dx && anchor.x >= w + gap) side = "left"
     else if (side === "left" && anchor.x < w + gap && anchor.x + gap <= dx) side = "right"

@@ -19,6 +19,13 @@ Controls.Popup {
   readonly property var ru: catalogs.parseCatalog(russian.text)
   readonly property var pages: ["appearance","position","motion","indicators","behavior"]
   readonly property var index: [
+    [0,"designer","parts shape alignment elementGap symbolScale codeScale locksScale titleScale"],
+    [0,"gallery",""],[0,"compare",""],[0,"favorites",""],[0,"languages",""],[0,"wizard",""],
+    [1,"","smartSide"],[2,"tuning","letters progressStyle"],[3,"","persistentCaps"],
+    [3,"mini","miniEnabled miniStyle miniOpacity miniSize miniGap miniReplace miniHide miniTyping"],
+    [4,"bar","barStock barStyle barSize barIconSize barCaps barNum barSingle barAnimate barColors barLeft barRight barWheel barTints"],
+    [4,"tools","convertEnabled statistics historyEnabled"],[4,"history",""],[4,"stats",""],[4,"diagnostics",""],
+    [4,"workspaces",""],[4,"","memory hideOnType dndMode"],[4,"stream","streaming autoRecord streamMode streamMute recordingStyle"],
     [0,"","preset style material size uiLanguage showIcon showLabel showAllLayouts"],
     [0,"palette","customLook backgroundColor accentColor borderColor textColor opacity outlineWidth followSystemCorners cornerSize textSize iconSize paddingSize"],
     [0,"layouts","aliases colors titles glyphs"],[0,"presets","name presetImport"],
@@ -38,7 +45,7 @@ Controls.Popup {
         const words = [key,panel.t(key),Copy.get(key,"en"),Copy.get(key,"ru"),ru[key],ru["panel."+key],
           catalogs.englishStrings[key],catalogs.englishStrings["panel."+key]]
         if (key === "placement") words.push("свободный free курсор мышь pointer caret grid сетка")
-        if (key === "style") words.push("keycap underline split micro classic status terminal dot typography dynamic minimal")
+        if (key === "style") words.push("keycap underline split micro classic status terminal dot typography dynamic minimal island floating text edge ring stack hud cursor tag keyboard mini")
         if (key === "news") words.push("история изменений changelog")
         if (key === "updates") words.push("обновить github update")
         if (words.join(" ").toLowerCase().includes(query.trim().toLowerCase()))
@@ -88,8 +95,14 @@ Controls.Popup {
         Accessible.name: title.text
         Label {
           id: title
-          x: Style.space(10); width: parent.width-2*x; height: parent.height
+          x: Style.space(10); width: parent.width-2*x-height; height: parent.height
           text: search.panel.t(parent.modelData.key)
+        }
+        Action {
+          width: height; anchors.right: parent.right
+          icon: search.panel.opts.favorites.includes(parent.modelData.key) ? "󰓎" : "󰓏"
+          tip: search.panel.t("favorites")
+          onClicked: search.panel.favorite(parent.modelData)
         }
         onClicked: search.choose(index)
       }

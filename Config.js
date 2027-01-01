@@ -1,5 +1,8 @@
 // The same schema validates manual edits, imports, IPC and the settings UI.
-const styles = ["dynamic", "classic", "minimal", "typography", "micro", "keycap", "underline", "status", "dot", "terminal", "split"]
+const styles = ["dynamic", "classic", "minimal", "typography", "micro", "keycap", "underline", "status", "dot", "terminal", "split",
+  "island","floatingText","edge","ring","stack","hud","cursorTag","keyboardMini"]
+const pieces = ["symbol","code","title","locks"]
+const quiet = ["inherit","mute","micro","hide","essential"]
 const materials = ["system", "solid", "glass", "soft", "accent"]
 const positions = ["top-left", "top", "top-right", "left", "center", "right", "bottom-left", "bottom", "bottom-right"]
 const presets = {
@@ -11,7 +14,16 @@ const presets = {
 const sounds = ["click", "key", "pop", "beep", "custom", "silent"]
 const effects = ["auto", "slide", "zoom", "fade"]
 const choices = { style: styles, position: positions, material: materials, motion: ["liquid", "slide", "roll", "fade"],
-  placement: ["grid","free","pointer","caret"], side: ["auto","below","above","right","left"],
+  placement: ["grid","free","pointer","caret","adaptive","window"], side: ["auto","below","above","right","left"],
+  memory:["disabled","application","window"], preference:["ignore","warn","force","exclude"],
+  barStyle:["symbol","standard","dot","capsule","allCodes","withLocks","fullName"],
+  barLeft:["next","previous","settings","nothing"],barRight:["settings","next","previous","nothing"],
+  barWheel:["normal","reverse","disabled"], miniStyle:["tag","dot","underline","capsule"],
+  letters:["none","flip","blur","typewriter","morph","divide","reel"],
+  progressStyle:["line","perimeter","circle","shrink","dim"],
+  shape:["systemShape","square","capsule"],alignment:["center","left","right"],
+  dndMode:quiet,streamMode:quiet.concat(["otherMonitor","streamStyle"]),
+  recordingStyle:styles, languageSound:["inherit"].concat(sounds),
   caretFallback: ["pointer","recent","grid","free","hide"],
   enterEffect: effects, exitEffect: effects, direction: ["auto","up","down","left","right"],
   easing: ["standard","softCurve","linear","bezier"],
@@ -19,6 +31,8 @@ const choices = { style: styles, position: positions, material: materials, motio
   fullscreen: ["inherit", "micro", "hide"], games: ["inherit", "micro", "hide"],
   uiLanguage: ["system", "ru", "en"], settingsLanguage: ["ru", "en"] }
 const numbers = {
+  barSize:[100,75,150],barIconSize:[100,70,150],miniSize:[85,50,160],miniGap:[6,0,64],miniOpacity:[90,20,100],
+  elementGap:[9,0,36],symbolScale:[120,60,200],codeScale:[110,60,200],titleScale:[100,60,200],locksScale:[100,60,200],
   // Percentages with four decimal places keep individual pixels reachable on 8K screens.
   freeX: [50,0,100], freeY: [50,0,100], pointerGap: [14,0,96],
   opacity: [100,10,100], outlineWidth: [1,0,6], cornerSize: [10,0,48],
@@ -30,6 +44,10 @@ const numbers = {
   animationOut: [110, 0, 280], animationSwitch: [190, 0, 280], lockDuration: [1200, 250, 10000]
 }
 const switches = {
+  barStock:false,barAnimate:true,barSingle:false,barCaps:false,barNum:false,barColors:true,
+  miniEnabled:false,miniReplace:false,miniTyping:false,miniHide:true,hideOnType:false,smartSide:false,
+  persistentCaps:false,designer:false,statistics:false,historyEnabled:true,convertEnabled:false,
+  streaming:false,autoRecord:false,streamMute:true,
   autoCheck: true, snap: true, followPointer: false, avoidPointer: false, avoidNotices: false, avoidDock: true,
   avoidOsd: true, respectBar: true, customLook: false, hidden: false,
   soundEnabled: false, differentOff: false, scrollLock: false, insertMode: false,
@@ -41,8 +59,10 @@ const switches = {
   combineLayout: true, rowMotion: true, smoothResize: true, fadeNames: true
 }
 const paints = ["backgroundColor","textColor","accentColor","borderColor"]
-const maps = ["aliases","colors","titles","glyphs","profiles","screens","userPresets","themes"]
+const maps = ["aliases","colors","titles","glyphs","profiles","screens","userPresets","themes","workspaces","languages","barTints"]
 const globals = ["autoCheck","settingsLanguage","uiLanguage","monitor","activeMonitorOnly","showOnStartup","soundEnabled",
+  "barStock","barSize","barIconSize","barStyle","barLeft","barRight","barWheel","barSingle","barCaps","barNum","barColors","barAnimate",
+  "statistics","historyEnabled","convertEnabled","favorites","memory","streaming","autoRecord","streamMode","streamMute","recordingStyle","dndMode",
   "volume","layoutSound","capsSound","numSound","offSound","differentOff","customSound",
   "keyboardConnected","keyboardDisconnected","scrollLock","insertMode","keyboardBattery","mouseBattery","batteryThreshold"]
 const icons = ["󰌌","󰍹","󰊗","󰆍","󰈙","󰖔","󰏘","󰒓","󰈹","󰘦","󰐊","󰍉"]
@@ -70,6 +90,10 @@ function clean(raw, errors, nested) {
   for (const k of Object.keys(raw)) {
     const value = raw[k]
     if (nested && globals.includes(k) && !(nested === "screens" && ["activeMonitorOnly","showOnStartup"].includes(k))) errors.push(k)
+    else if (k === "favorites" && Array.isArray(value) && value.length <= 64 && value.every(v => typeof v === "string" && /^[a-zA-Z0-9.]{1,60}$/.test(v))) out[k] = [...new Set(value)]
+    else if (k === "parts" && Array.isArray(value) && value.length && value.length <= pieces.length && new Set(value).size === value.length && value.every(v => pieces.includes(v))) out[k] = value
+    else if (k === "preferred" && nested === "profiles" && typeof value === "string" && /^[a-zA-Z0-9_-]{1,12}$/.test(value)) out[k] = value.toUpperCase()
+    else if ((k === "preference" && nested !== "profiles") || (k === "languageSound" && nested !== "languages")) errors.push(k)
     else if (paints.includes(k) && typeof value === "string" && /^#[\da-f]{6}$/i.test(value)) out[k] = value
     else if (k === "zones" && Array.isArray(value) && value.length <= 8 && value.every(validZone)) out[k] = value
     else if (k === "customSound" && typeof value === "string" && /^[^<>\/\\\x00-\x1f]{1,72}\.wav$/i.test(value)) out[k] = value
@@ -91,12 +115,12 @@ function clean(raw, errors, nested) {
         if (k === "userPresets" && validName(name) && record(v)) map[name] = clean(v, errors, k)
         else if (!/^[\w. :+-]{1,100}$/.test(name) || name in Object.prototype || name.toLowerCase() in Object.prototype) errors.push(k)
         else if (k === "aliases" && typeof v === "string" && /^[^<>\s\x00-\x1f]{1,5}$/.test(v)) map[name.toUpperCase()] = v
-        else if (k === "colors" && typeof v === "string" && /^#[\da-f]{6}$/i.test(v)) map[name.toUpperCase()] = v
+        else if (["colors","barTints"].includes(k) && typeof v === "string" && /^#[\da-f]{6}$/i.test(v)) map[name.toUpperCase()] = v
         else if (k === "profiles" && (styles.includes(v) || v === "hide")) map[name.toLowerCase()] = v
         else if (k === "titles" && typeof v === "string" && /^[^<>\x00-\x1f]{1,32}$/.test(v)) map[name.toUpperCase()] = v
         else if (k === "glyphs" && icons.includes(v)) map[name.toUpperCase()] = v
-        else if (["screens","profiles","themes"].includes(k) && record(v))
-          map[k === "profiles" ? name.toLowerCase() : name] = clean(v, errors, k)
+        else if (["screens","profiles","themes","languages","workspaces"].includes(k) && record(v))
+          map[k === "profiles" ? name.toLowerCase() : k === "languages" ? name.toUpperCase() : name] = clean(v, errors, k)
         else errors.push(k + "." + name)
       }
       out[k] = map
@@ -109,14 +133,26 @@ function validate(raw) {
   if (!record(raw)) errors.push("JSON")
   return { values: clean(raw, errors, false), errors }
 }
+function gallery(items) {
+  if (!record(items) || !Object.keys(items).length || Object.keys(items).length > 24) return null
+  for (const name of Object.keys(items)) {
+    const data = items[name]
+    if (!validName(name) || !record(data) || !Object.keys(data).length) return null
+    const allowed = snapshot(data)
+    if (Object.keys(data).some(k => k !== "presetIcon" && !has(allowed,k))) return null
+  }
+  const parsed = validate({userPresets:items})
+  return parsed.errors.length ? null : parsed.values.userPresets
+}
 function rule(raw, app) {
   const key = String(app || "").toLowerCase()
   const value = has(raw.profiles || {}, key) ? raw.profiles[key] : null
   return record(value) ? value : value === "hide" ? {hidden:true} : value ? {style:value} : {}
 }
-function resolve(raw, output, app, theme) {
-  const data = Object.assign({}, raw, raw.themes?.[theme || ""] || {}, raw.screens?.[output] || {}, rule(raw, app))
-  const o = Object.assign({ monitor: "", zones: [], customSound: "custom.wav", capsSound:"key", numSound:"pop", offSound:"click" }, switches, data)
+function resolve(raw, output, app, theme, workspace, code) {
+  const data = Object.assign({}, raw, raw.themes?.[theme || ""] || {}, raw.screens?.[output] || {},
+    raw.workspaces?.[workspace || ""] || {}, rule(raw, app),raw.languages?.[code || ""] || {})
+  const o = Object.assign({ monitor: "", preferred:"", favorites:[], parts:pieces, zones: [], customSound: "custom.wav", capsSound:"key", numSound:"pop", offSound:"click" }, switches, data)
   for (const key of maps) if (!has(data, key)) o[key] = {}
   for (const key of Object.keys(choices)) if (!o[key]) o[key] = choices[key][0]
   if (!data.position) o.position = "bottom-right"
@@ -127,7 +163,8 @@ function resolve(raw, output, app, theme) {
 }
 function snapshot(o) {
   const result = {}
-  for (const key of [...Object.keys(choices), ...Object.keys(numbers), ...Object.keys(switches), ...paints, "zones"]) {
+  for (const key of [...Object.keys(choices), ...Object.keys(numbers), ...Object.keys(switches), ...paints, "zones","parts"]) {
+    if (["preference","languageSound"].includes(key)) continue
     if (has(o,key) && !globals.includes(key) && !["hidden","margin","smart","fullscreen","games"].includes(key)) result[key] = o[key]
   }
   return result
@@ -151,18 +188,20 @@ function matchingPreset(options) {
   return Object.keys(presets).find(name =>
     Object.entries(presets[name]).every(([key, value]) => options[key] === value)) || ""
 }
-function profile(o, app, fullscreen) {
+function profile(o, app, fullscreen, code) {
   const id = String(app || "").toLowerCase()
   if (o.hidden) return "hide"
+  const design = o.languages?.[code]?.style
   if (has(o.profiles, id)) {
     const override = rule(o, id)
-    return override.hidden ? "hide" : override.style || o.style
+    return override.hidden ? "hide" : design || override.style || o.style
   }
   if (/^(steam_app_|gamescope|steamgame|lutris|wine.*\.exe)/.test(id)) {
     if (o.games !== "inherit") return o.games
     if (o.smart) return "micro"
   }
   if (fullscreen && o.fullscreen !== "inherit") return o.fullscreen
+  if (design) return design
   if (!o.smart) return o.style
   if (fullscreen && /impress|powerpoint|soffice|libreoffice/.test(id)) return "hide"
   if (fullscreen) return "micro"
@@ -192,4 +231,4 @@ function clearance(layers, monitor, position, width, height) {
   }
   return gap
 }
-if (typeof module !== "undefined") module.exports = { parse, validate, resolve, profile, timing, clearance, presets, matchingPreset, snapshot, rule, presetData, curve, styles }
+if (typeof module !== "undefined") module.exports = { parse, validate, resolve, profile, timing, clearance, presets, matchingPreset, snapshot, rule, presetData, curve, styles, validName, gallery }

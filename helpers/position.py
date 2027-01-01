@@ -11,19 +11,21 @@ def emit(**values):
     print(json.dumps(values), flush=True)
 
 
-def follow():
+def follow(caret=False):
     path = Path(os.environ["XDG_RUNTIME_DIR"]) / "hypr" / os.environ["HYPRLAND_INSTANCE_SIGNATURE"] / ".socket.sock"
     previous = None
     while True:
         with socket.socket(socket.AF_UNIX) as conn:
             conn.settimeout(0.2)
             conn.connect(str(path))
-            conn.sendall(b"j/cursorpos")
+            conn.sendall(b"j/language-nt-caret" if caret else b"j/cursorpos")
             point = json.loads(conn.recv(512))
+        if not point:
+            return
         if point != previous:
-            emit(x=point["x"], y=point["y"])
+            emit(x=point["x"], y=point["y"], h=point.get("h", 0))
             previous = point
-        time.sleep(1 / 30)
+        time.sleep(1 / (15 if caret else 30))
 
 
 def access():
@@ -105,7 +107,13 @@ def access():
             emit()
         else:
             focused = e.source
-            if "text-caret-moved" not in e.type:
+            if "text-caret-moved" in e.type:
+                try:
+                    if focused.get_role() != Atspi.Role.PASSWORD_TEXT:
+                        emit(moved=True, pid=focused.get_process_id())
+                except (GLib.Error, RuntimeError):
+                    pass
+            else:
                 pending = GLib.timeout_add(24, delayed)
 
     listener = Atspi.EventListener.new(event)
@@ -117,8 +125,8 @@ def access():
 
 
 if __name__ == "__main__":
-    if sys.argv[1] == "follow":
-        follow()
+    if sys.argv[1] in ("follow", "movement"):
+        follow(sys.argv[1] == "movement")
     elif sys.argv[1] == "access":
         access()
     elif sys.argv[1] == "scroll":

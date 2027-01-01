@@ -1,0 +1,8 @@
+{
+  "Aurora": {"style":"island","material":"soft","letters":"morph","progress":true,"progressStyle":"perimeter","designer":false},
+  "Focus Ring": {"style":"ring","letters":"flip","displayDuration":700,"designer":false},
+  "Terminal HUD": {"style":"hud","material":"solid","letters":"typewriter","progress":true,"progressStyle":"shrink","designer":false},
+  "Ink": {"style":"floatingText","letters":"blur","size":110,"designer":false},
+  "Orbit": {"style":"stack","material":"glass","progress":true,"progressStyle":"circle","designer":false},
+  "Glacier": {"designer":true,"shape":"capsule","parts":["symbol","title","code"],"elementGap":12,"material":"system","codeScale":125}
+}

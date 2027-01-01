@@ -11,8 +11,9 @@ Column {
   readonly property var opts: panel.opts
   readonly property string section: panel.section
   readonly property string theme: panel.controller.theme || ""
-  readonly property string map: section === "apps" ? "profiles" : "screens"
-  readonly property var identifiers: map === "profiles" ? panel.applicationNames : panel.controller.monitors
+  readonly property string map: section === "apps" ? "profiles" : ["languages","workspaces"].includes(section) ? section : "screens"
+  readonly property var identifiers: map === "profiles" ? panel.applicationNames : map === "languages" ? panel.labels
+    : map === "workspaces" ? [panel.controller.automation?.workspace || "1"] : panel.controller.monitors
   readonly property string repo: Releases.repo
   property string draft: ""
   property string glyph: Config.icons[0]
@@ -58,6 +59,7 @@ Column {
   Column {
     width: parent.width
     visible: library.section === "presets"
+    Link { icon:"󰋩"; text:library.panel.t("gallery"); onClicked:library.panel.navigate("gallery") }
     Field {
       id: nameField
       panel: library.panel
@@ -84,7 +86,7 @@ Column {
         id: entry
         width: parent.width
         Link {
-          width: parent.width-4*height
+          width: parent.width-5*height
           tip: library.panel.t("apply")+": "+entry.modelData
           icon: library.opts.userPresets[entry.modelData]?.presetIcon || Config.icons[0]
           selected: Config.matchingPreset(library.opts) === entry.modelData
@@ -94,6 +96,7 @@ Column {
           }
           onClicked: library.panel.set("preset",entry.modelData)
         }
+        Small { icon:"󰍉"; tip: library.panel.t("compare"); onClicked: library.panel.stage(Config.presetData(library.opts,entry.modelData)) }
         Small { icon:"󰏫"; tip: library.panel.t("rename"); onClicked: library.edit(entry.modelData,false) }
         Small { icon:"󰆏"; tip: library.panel.t("duplicate"); onClicked: library.edit(entry.modelData,true) }
         Small { icon:"󰕒"; tip: library.panel.t("export"); onClicked: library.panel.prefs.exportPreset(entry.modelData) }
@@ -104,15 +107,15 @@ Column {
     Note { text: library.panel.t("presetHint") }
   }
   Column {
-    visible: ["apps","screens"].includes(library.section)
+    visible: ["apps","screens","workspaces","languages"].includes(library.section)
     width: parent.width
     Note { text: library.panel.t("inherited") }
     Row {
-      visible: library.section === "apps"
+      visible: ["apps","workspaces"].includes(library.section)
       width: parent.width
       Field {
         width: parent.width - Style.space(44)
-        panel: library.panel; option: "appId"; limit: 100; immediate: true
+        panel: library.panel; option: library.map === "workspaces" ? "workspaceId" : "appId"; limit: 100; immediate: true
         value: library.draft
         onCommit: text => library.draft = text
         onReset: library.draft = ""
@@ -120,7 +123,7 @@ Column {
       Small {
         icon: "󰐕"; tip: library.panel.t("add")
         enabled: /^[\w. :+-]{1,100}$/.test(library.draft) && !(library.draft.toLowerCase() in Object.prototype)
-        onClicked: library.panel.navigate("profile","profiles",library.draft.toLowerCase())
+        onClicked: library.panel.navigate("profile",library.map,library.map === "profiles" ? library.draft.toLowerCase() : library.draft)
       }
     }
     Note { text: library.panel.t("configured"); visible: Object.keys(library.opts[library.map]).length > 0 }
@@ -134,7 +137,7 @@ Column {
         onClicked: library.panel.navigate("profile",library.map,modelData)
       }
     }
-    Note { text: library.panel.t(library.map === "profiles" ? "running" : "screenCount") }
+    Note { text: library.panel.t(library.map === "profiles" ? "running" : library.map === "screens" ? "screenCount" : library.map) }
     Repeater {
       model: parent.visible ? library.identifiers.filter(k => !Config.has(library.opts[library.map],k)) : []
       Link {
@@ -181,6 +184,7 @@ Column {
       sourceComponent: UpdateCard { panel: library.panel }
     }
     Link { icon: "󰎟"; text: library.panel.t("news"); onClicked: library.panel.navigate("news") }
+    Link { icon: "󰒓"; text: library.panel.t("diagnostics"); onClicked: library.panel.navigate("diagnostics") }
     Note { text: library.panel.t("diagnosticTitle"); font.bold: true; color: library.panel.accent }
     Note { text: visible && library.section === "about" ? library.report() : ""; lineHeight: 1.32 }
     Link {

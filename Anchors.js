@@ -16,6 +16,9 @@ function fromAccess(info, win) {
 }
 function resolve(options, caret, recent, pointer, now) {
   const mode = options.placement
+  if (mode === "adaptive" && caret) return "caret"
+  if (mode === "adaptive" && pointer) return "pointer"
+  if (mode === "adaptive") return "grid"
   if (mode === "pointer" && !pointer) return "hide"
   if (mode !== "caret") return mode
   if (caret) return "caret"
@@ -23,6 +26,12 @@ function resolve(options, caret, recent, pointer, now) {
   if (fallback === "recent") return recent && now >= recent.time && now-recent.time <= 3000 ? "recent" : "grid"
   if (fallback === "pointer" && !pointer) return "grid"
   return fallback
+}
+function windowBox(win, screen, reserved) {
+  if (!win?.at || !win?.size || !screen) return null
+  const [x,y] = win.at, [w,h] = win.size
+  if (![x,y,w,h].every(Number.isFinite) || w < 1 || h < 1) return null
+  return {x:x-screen.x-reserved[0],y:y-screen.y-reserved[1],w,h}
 }
 // A point on a reserved bar still belongs to this monitor. Project it onto
 // the usable edge instead of sending the card to the grid anchor.
@@ -33,4 +42,4 @@ function local(p, screen, reserved) {
   return {x:Math.max(0,Math.min(x,screen.width-reserved[2]-1)-reserved[0]),
     y:Math.max(0,Math.min(y,screen.height-reserved[3]-1)-reserved[1]), h:p.h || 0}
 }
-if (typeof module !== "undefined") module.exports = {point,fromAccess,resolve,local}
+if (typeof module !== "undefined") module.exports = {point,fromAccess,resolve,local,windowBox}

@@ -311,6 +311,89 @@ Item {
       panel.prefs.apply(snapshot,true)
       break
     case 54:
+      panel.navigate("bar")
+      click("barStock")
+      check(panel.opts.barStock && !named(panel,"barStyle").visible,"stock widget")
+      click("barStock")
+      break
+    case 55:
+      panel.navigate("designer")
+      panel.write({designer:true,parts:["title","code"]})
+      break
+    case 56:
+      panel.navigate("compare")
+      panel.set("style","ring")
+      check(panel.opts.style === "ring" && panel.controller.options.style !== "ring","draft isolation")
+      panel.finish(false)
+      check(panel.opts.designer,"cancel")
+      panel.stage({style:"island",designer:false})
+      panel.finish(true)
+      check(panel.opts.style === "island" && !panel.opts.designer,"apply draft")
+      break
+    case 57:
+      panel.navigate("gallery")
+      break
+    case 58:
+      panel.navigate("mini")
+      check(!panel.opts.miniEnabled,"mini default")
+      panel.set("miniStyle","dot")
+      break
+    case 59:
+      panel.navigate("tools")
+      break
+    case 60:
+      panel.navigate("stats")
+      break
+    case 61:
+      panel.navigate("diagnostics")
+      break
+    case 62:
+      panel.navigate("history")
+      check(panel.prefs.journal.length>0,"journal")
+      break
+    case 63:
+      panel.navigate("workspaces")
+      break
+    case 64:
+      panel.navigate("profile","workspaces","2")
+      panel.set("style","edge")
+      check(panel.opts.style === "edge","workspace")
+      panel.back()
+      break
+    case 65:
+      panel.navigate("profile","languages","RU")
+      panel.set("languageSound","pop")
+      check(panel.opts.languageSound === "pop" && panel.controller.options.languageSound === "inherit","sound profile")
+      break
+    case 66:
+      panel.navigate("stream")
+      break
+    case 67:
+      panel.navigate("wizard")
+      panel.set("style","keyboardMini")
+      break
+    case 68:
+      panel.finish(false)
+      panel.favorite({key:"barStyle"})
+      panel.navigate("favorites")
+      check(panel.starred.length === 1,"favorite")
+      break
+    case 69:
+      panel.navigate("tuning")
+      panel.set("letters","divide")
+      panel.set("progress",true)
+      panel.set("progressStyle","perimeter")
+      panel.replay()
+      break
+    case 73:
+      panel.set("convertEnabled",true)
+      panel.navigate("convert")
+      break
+    case 75:
+      panel.navigate("")
+      panel.prefs.apply(snapshot,true)
+      break
+    case 78:
       return true
     }
     return false

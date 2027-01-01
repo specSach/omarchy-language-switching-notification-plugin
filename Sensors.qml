@@ -10,6 +10,9 @@ Item {
   id: sensors
   required property var host
   property var pointer: null
+  property var previousPointer: null
+  property var window: null
+  property bool moved: false
   property var caret: null
   property var recent: null
   property var accessible: null
@@ -31,8 +34,9 @@ Item {
   property double lastSound: 0
   readonly property var options: host.options
   readonly property string helper: decodeURIComponent(Qt.resolvedUrl("helpers/position.py").toString().replace(/^file:\/\//,""))
-  readonly property bool caretEnabled: options.placement === "caret"
-    || [options.screens,options.profiles].some(m => Object.values(m).some(v => v?.placement === "caret"))
+  function needsCaret(v) { return ["caret","adaptive"].includes(v?.placement) || !!v?.miniEnabled || !!v?.hideOnType }
+  readonly property bool caretEnabled: needsCaret(options)
+    || [options.screens,options.profiles,options.workspaces,options.languages].some(m => Object.values(m).some(needsCaret))
   readonly property bool accessEnabled: !host.locked && (options.insertMode || caretEnabled)
   Process {
     running: sensors.caretEnabled && !sensors.host.locked
@@ -40,15 +44,18 @@ Item {
     onExited: code => sensors.bridge = code === 0 ? "connected" : "missing"
   }
   function placement(o) {
+    if (o.placement === "adaptive" && (host.fullscreen || /^(steam_app_|gamescope)/i.test(host.app))) return "grid"
     return Anchors.resolve(o,caret,recent,pointer,sampledAt)
   }
   function sample(keep) {
-    const outputs = options.activeMonitorOnly || host.exampleOutput ? [host.output] : host.monitors
+    const outputs = options.activeMonitorOnly || host.exampleOutput || host.automation.policy.other ? [host.output] : host.monitors
     const views = outputs.map(name => host.forOutput(name))
     const opening = !keep || firstFrame
     generation++
     deadline.stop()
-    needCaret = views.some(o => o.placement === "caret")
+    moved = false
+    window = Hyprland.activeToplevel?.lastIpcObject || null
+    needCaret = views.some(needsCaret)
     follow = views.some(o => o.placement === "pointer" && o.followPointer)
     const needPointer = views.some(o => o.placement === "pointer" || o.avoidPointer)
     if (views.some(o => o.avoidNotices) && !probe.running) probe.running = true
@@ -122,7 +129,7 @@ Item {
     stdout: SplitParser {
       onRead: data => {
         const p = Anchors.point(sensors.parse(data))
-        if (p && !sensors.pending) sensors.pointer = p
+        if (p && !sensors.pending) { sensors.previousPointer = sensors.pointer; sensors.pointer = p }
       }
     }
   }
@@ -140,6 +147,10 @@ Item {
     stdout: SplitParser {
       onRead: data => {
         const info = sensors.parse(data)
+        if (info.moved) {
+          if (info.pid === Hyprland.activeToplevel?.lastIpcObject?.pid) sensors.activity()
+          return
+        }
         if (info.ticket && info.ticket !== sensors.generation) return
         const win = Hyprland.activeToplevel?.lastIpcObject
         if (info.privateField) sensors.recent = null
@@ -154,6 +165,27 @@ Item {
       }
     }
   }
+  function activity() {
+    if (host.locked || host.settingsOpen || pending) return
+    moved = true
+    host.typing()
+  }
+  // Only watch geometry while a transient card is on screen. No key events.
+  Process {
+    running: sensors.host.showing && !sensors.host.previewing && !sensors.pending && !!sensors.caret
+      && sensors.caretSource === "Wayland" && !sensors.host.locked
+      && (sensors.host.currentOptions.hideOnType || sensors.host.currentOptions.miniEnabled)
+    command: ["python3","-I",sensors.helper,"movement"]
+    stdout: SplitParser {
+      onRead: data => {
+        const p = Anchors.point(sensors.parse(data))
+        if (!p || !sensors.caret || sensors.pending || !sensors.host.showing) return
+        if (sensors.caret.x === p.x && sensors.caret.y === p.y) return
+        sensors.caret = p
+        sensors.activity()
+      }
+    }
+  }
   function forget() {
     if (pending || host.showing && (needCaret || follow)) host.dismiss()
     accessible = null
@@ -163,9 +195,10 @@ Item {
   Connections { target: Hyprland; function onActiveToplevelChanged() { sensors.forget() } }
   onAccessEnabledChanged: if (!accessEnabled) forget()
   function play(kind, on, test) {
-    const o = options
+    const o = test ? options : host.currentOptions
     if ((!test && !o.soundEnabled) || !o.volume || host.locked || player.running || Date.now()-lastSound < 65) return
-    const sound = o[!on && o.differentOff ? "offSound" : kind + "Sound"]
+    const sound = !test && kind === "layout" && o.languageSound !== "inherit" ? o.languageSound
+      : o[!on && o.differentOff ? "offSound" : kind + "Sound"]
     if (!sound || sound === "silent") return
     const path = sound === "custom" ? host.home + "osd.language_nt.sounds/" + o.customSound
       : decodeURIComponent(Qt.resolvedUrl("sounds/" + sound + ".wav").toString().replace(/^file:\/\//,""))

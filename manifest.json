@@ -2,9 +2,17 @@
   "schemaVersion": 1,
   "id": "osd.language_nt",
   "name": "Language OSD_nt",
-  "version": "2.1.0",
+  "version": "3.0.0",
   "author": "specSach",
   "description": "A theme-aware keyboard layout indicator for Omarchy Shell.",
-  "kinds": ["service"],
-  "entryPoints": { "service": "Service.qml" }
+  "kinds": ["service", "bar-widget"],
+  "entryPoints": { "service": "Service.qml", "barWidget": "LanguageBar.qml" },
+  "barWidget": {
+    "displayName": "Language OSD_nt",
+    "description": "Keyboard layout, lock status and language settings",
+    "category": "Compositor",
+    "defaultSection": "centerEnd",
+    "allowMultiple": false
+  },
+  "omarchy": { "clonedFrom": "omarchy.keyboard-layout" }
 }

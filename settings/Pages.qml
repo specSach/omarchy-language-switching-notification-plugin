@@ -2,6 +2,7 @@ import QtQuick
 import qs.Commons
 import qs.Ui as Ui
 import "../Config.js" as Config
+import ".." as Plugin
 
 // Only instantiate the active page. Controls read resolved values and write
 // individual overrides, leaving unrelated profiles and manual settings intact.
@@ -10,7 +11,10 @@ Loader {
   required property var panel
   readonly property var opts: panel.opts
   sourceComponent: !panel.section ? [appearance,positionPage,motion,indicators,behavior][panel.tab]
-    : ({palette:palettePage,layouts:layoutsPage,avoidance:avoidancePage,zones:zonesPage,
+    : ({designer:designerPage,bar:barPage,mini:miniPage,stream:streamPage,tools:toolsPage,
+        favorites:favoritesPage,compare:comparePage,wizard:comparePage,gallery:galleryPage,
+        history:consolePage,stats:consolePage,diagnostics:consolePage,convert:convertPage,
+        palette:palettePage,layouts:layoutsPage,avoidance:avoidancePage,zones:zonesPage,
         profile:profilePage,tuning:tuningPage,devices:devicesPage,sounds:soundsPage,news:newsPage})[panel.section] || libraryPage
   Component { id: newsPage; News { panel: pages.panel } }
   Component { id: libraryPage; Library { panel: pages.panel } }
@@ -181,11 +185,12 @@ Loader {
   }
   component AnchorOptions: Column {
     width: parent.width
-    visible: ["caret","pointer"].includes(pages.opts.placement)
+    visible: ["caret","pointer","adaptive"].includes(pages.opts.placement)
     Pick { option:"side" }
     Range { option:"pointerGap"; unit:"px" }
     Check { option:"followPointer"; visible: pages.opts.placement === "pointer" }
     Pick { option:"caretFallback"; visible: pages.opts.placement === "caret" }
+    Check { option:"smartSide"; visible: pages.opts.side === "auto" && pages.opts.placement !== "adaptive" }
     Note {
       visible: pages.opts.placement === "caret"
       text: pages.panel.t(pages.opts.caretFallback === "recent" ? "recentHint" : "caretHint")
@@ -251,7 +256,10 @@ Loader {
         width: parent.width
         Link { width: parent.width < Style.space(430) ? parent.width : parent.width*0.46; page:"palette"; icon:"󰏘" }
         Link { width: parent.width < Style.space(430) ? parent.width : parent.width*0.54; page:"layouts"; icon:"󰌌" }
+        Link { width: parent.width/2; page:"designer"; icon:"󰏘" }
+        Link { width: parent.width/2; page:"compare"; icon:"󰍉" }
       }
+      Link { page:"languages" }
     }
   }
   Component {
@@ -259,6 +267,7 @@ Loader {
     Column {
       Heading { title: "screen"; first: true }
       Pick { option:"placement" }
+      Pick { option:"position"; visible:pages.opts.placement === "window" }
       Coordinates {}
       AnchorOptions {}
       Check { option: "activeMonitorOnly" }
@@ -314,6 +323,8 @@ Loader {
       Check { option: "lockColors" }
       Check { option: "combineLocks" }
       Check { option: "layoutLocks" }
+      Check { option:"persistentCaps" }
+      Link { page:"mini" }
       Link { page:"devices"; icon:"󰌌" }
       Link { page:"sounds"; icon:"󰕾" }
     }
@@ -327,6 +338,12 @@ Loader {
       Pick { option: "games" }
       Link { page:"apps"; icon:"󰀻" }
       Link { page:"themes"; icon:"󰏘" }
+      Link { page:"workspaces" }
+      Pick { option:"memory" }
+      Check { option:"hideOnType"; hint:pages.panel.t("motionHint") }
+      Pick { option:"dndMode" }
+      Link { page:"stream" }
+      Link { page:"tools" }
       Heading { title: "general" }
       Check { option: "showOnStartup" }
       Link { page:"presets"; icon:"󰠘" }
@@ -378,6 +395,15 @@ Loader {
     id: profilePage
     Column {
       Note { text: pages.panel.t("inherited") }
+      Pick { option:"preference"; visible:pages.panel.scope === "profiles" }
+      Pick { option:"preferred"; visible:pages.panel.scope === "profiles" && ["force","warn"].includes(pages.opts.preference) }
+      Pick { option:"languageSound"; visible:pages.panel.scope === "languages" }
+      Check { option:"miniEnabled" }
+      Check { option:"miniReplace"; visible:pages.opts.miniEnabled }
+      Check { option:"hideOnType" }
+      Pick { option:"letters" }
+      Check { option:"progress" }
+      Pick { option:"progressStyle"; visible:pages.opts.progress }
       Check { option:"hidden" }
       Pick { option:"style" }
       Pick { option:"material" }
@@ -523,6 +549,9 @@ Loader {
       Pick { option:"enterEffect" }
       Pick { option:"motion"; title: pages.panel.t("panel.effect") }
       Pick { option:"exitEffect" }
+      Pick { option:"letters" }
+      Check { option:"progress" }
+      Pick { option:"progressStyle"; visible:pages.opts.progress }
       Pick { option:"direction" }
       Range { option:"zoom"; unit:"%" }
       Range { option:"travel"; unit:"px" }
@@ -550,4 +579,148 @@ Loader {
       }
     }
   }
+  Component {
+    id:barPage
+    Column {
+      Check { option:"barStock" }
+      Column {
+        width:parent.width; visible:!pages.opts.barStock
+        Pick { option:"barStyle" }
+        Range { option:"barSize"; unit:"%" }
+        Range { option:"barIconSize"; unit:"%"; visible:pages.opts.barStyle === "symbol" }
+        Check { option:"barAnimate" }
+        Check { option:"barCaps" }
+        Check { option:"barNum" }
+        Check { option:"barSingle" }
+        Pick { option:"barLeft" }
+        Pick { option:"barRight" }
+        Pick { option:"barWheel" }
+        Check { option:"barColors" }
+        Repeater {
+          model:pages.opts.barColors ? pages.panel.labels : []
+          Field {
+            required property string modelData
+            panel:pages.panel; option:"barTints"; title:panel.t(option)+" · "+modelData
+            value:pages.opts.barTints[modelData] || ""; limit:7; paint:true
+            valid:s => !s || /^#[\da-f]{6}$/i.test(s)
+            onCommit:text => panel.mapValue(option,modelData,text || undefined)
+            onReset:panel.mapValue(option,modelData,undefined)
+          }
+        }
+      }
+    }
+  }
+  Component {
+    id:miniPage
+    Column {
+      Check { option:"miniEnabled"; hint:pages.panel.t("caretHint") }
+      Plugin.MiniTag { anchors.horizontalCenter:parent.horizontalCenter; options:pages.opts; code:pages.panel.labels[0] }
+      Pick { option:"miniStyle" }
+      Range { option:"miniSize"; unit:"%" }
+      Range { option:"miniGap"; unit:"px" }
+      Range { option:"miniOpacity"; unit:"%" }
+      Check { option:"miniReplace" }
+      Check { option:"miniHide" }
+      Check { option:"miniTyping"; enabled:!pages.opts.miniHide; hint:pages.panel.t("motionHint") }
+    }
+  }
+  Component {
+    id:streamPage
+    Column {
+      Check { option:"streaming" }
+      Check { option:"autoRecord" }
+      Pick { option:"streamMode" }
+      Pick { option:"recordingStyle"; visible:pages.opts.streamMode === "streamStyle" }
+      Check { option:"streamMute" }
+      Note { text:pages.panel.t("recordHint") }
+    }
+  }
+  Component {
+    id:designerPage
+    Column {
+      Check { option:"designer" }
+      Note { text:pages.panel.t("parts") }
+      Parts { panel:pages.panel }
+      Pick { option:"shape" }
+      Pick { option:"alignment" }
+      Range { option:"elementGap"; unit:"px" }
+      Repeater {
+        model:pages.opts.parts
+        Range { required property string modelData; option:modelData+"Scale"; unit:"%" }
+      }
+    }
+  }
+  Component {
+    id:toolsPage
+    Column {
+      Link { page:"wizard" }
+      Link { page:"diagnostics" }
+      Check { option:"convertEnabled" }
+      Link { page:"convert"; visible:pages.opts.convertEnabled }
+      Check { option:"historyEnabled" }
+      Link { page:"history" }
+      Check { option:"statistics" }
+      Link { page:"stats" }
+      Link { page:"favorites" }
+    }
+  }
+  Component {
+    id:favoritesPage
+    Column {
+      Link { page:"search"; icon:"󰍉"; activate:() => pages.panel.search() }
+      Note { text:pages.panel.t("starHint") }
+      Repeater {
+        model:pages.panel.starred
+        Link {
+          required property var modelData
+          page:modelData.key; icon:"󰓎"
+          activate:() => pages.panel.locate(modelData.key,modelData.tab,modelData.page)
+          onResetRequested:pages.panel.favorite(modelData)
+        }
+      }
+    }
+  }
+  Component {
+    id:comparePage
+    Column {
+      readonly property bool wizard:pages.panel.section === "wizard"
+      Note { visible:parent.wizard; text:pages.panel.t("intro") }
+      Row {
+        width:parent.width; visible:!parent.wizard
+        Repeater {
+          model:2
+          Column {
+            required property int index
+            width:parent.width/2
+            Label { anchors.horizontalCenter:parent.horizontalCenter; text:pages.panel.t(parent.index ? "after" : "before") }
+            Item {
+              width:parent.width; height:Style.space(100)
+              Plugin.LayoutIndicator {
+                anchors.centerIn:parent
+                options:parent.parent.index ? pages.opts : pages.panel.controller.options
+                scale:Math.min(1,(parent.width-12)/width,(parent.height-12)/height)
+                labels:pages.panel.labels; translations:pages.panel.controller.translations
+              }
+            }
+          }
+        }
+      }
+      Pick { option:"preset" }
+      Pick { option:"style" }
+      Pick { option:"material" }
+      Range { option:"size"; unit:"%" }
+      Range { option:"displayDuration"; step:50 }
+      Pick { option:"placement" }
+      Pick { option:"position" }
+      Pick { option:"letters" }
+      Row {
+        width:parent.width
+        Link { page:"apply"; selected:true; width:parent.width/2; activate:() => pages.panel.finish(true) }
+        Link { page:parent.parent.wizard ? "skip" : "panel.cancel"; width:parent.width/2; activate:() => pages.panel.finish(false) }
+      }
+    }
+  }
+  Component { id:consolePage; Tools { panel:pages.panel } }
+  Component { id:galleryPage; Gallery { panel:pages.panel } }
+  Component { id:convertPage; Convert { panel:pages.panel } }
 }

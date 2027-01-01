@@ -16,6 +16,7 @@ Controls.Popup {
   readonly property var values: actions ? ["import", "export", "open", "undo","redo","news","about","reset"]
     : presets ? Object.keys(Config.presets).concat(Object.keys(panel.opts.userPresets))
     : option === "monitor" ? [""].concat(panel.controller.monitors)
+    : option === "preferred" ? panel.labels : option === "compareStyle" ? Config.styles
     : Config.choices[option] || []
   readonly property int cell: Style.space(styles ? 52 : presets ? 56 : 38)
   readonly property int current: values.indexOf(presets ? Config.matchingPreset(panel.opts) : panel.opts[option])
@@ -136,7 +137,7 @@ Controls.Popup {
         sourceComponent: Item {
           Plugin.LayoutIndicator {
             anchors.centerIn: parent
-            options: popup.panel.opts
+            options: Object.assign({},popup.panel.opts,{designer:false})
             translations: popup.panel.controller.translations
             labels: popup.panel.labels
             mode: entry.modelData

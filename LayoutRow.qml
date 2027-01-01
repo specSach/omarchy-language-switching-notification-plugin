@@ -112,7 +112,8 @@ Item {
     names: card.names
     current: card.selection
     tones: card.tones
-    compact: card.compact
+    compact: card.compact || card.options.letters !== "none"
+    letters:card.options.letters
     motion: card.options.motion
     duration: card.speed
     rounding: card.rounding

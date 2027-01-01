@@ -3,6 +3,7 @@ import qs.Commons
 
 Rectangle {
   id: track
+  property string letters: "none"
   required property var names
   required property int current
   required property var tones
@@ -90,7 +91,7 @@ Rectangle {
     scale: track.dot ? 0.83 + 0.17 * track.phase : 1
     Text {
       anchors.centerIn: parent
-      visible: !track.dot
+      visible: !track.dot && (track.letters === "none" || track.terminal)
       textFormat: Text.PlainText
       font.family: Style.font.family
       font.pixelSize: track.fontSize
@@ -135,9 +136,18 @@ Rectangle {
     }
     Item {
       anchors.fill: parent
-      visible: track.spread === 0
+      visible: track.spread === 0 && track.letters === "none"
       Code { id: old; opacity: 1 - track.phase; y: track.motion === "fade" ? 0 : -height * track.phase }
       Code { id: now; opacity: track.phase; y: track.motion === "fade" ? 0 : height * (1 - track.phase) }
+    }
+  }
+  Loader {
+    anchors.centerIn:parent
+    active:track.letters !== "none" && !track.dot && !track.terminal
+    sourceComponent: AnimatedCode {
+      value:track.value; effect:track.letters; duration:track.ms
+      pixels:track.fontSize
+      ink:track.single || track.underline ? track.tones.text : track.tones.selected
     }
   }
   readonly property string value: names[current] || ""

@@ -101,6 +101,32 @@ class InstallTest(unittest.TestCase):
         self.assertEqual(update.git("rev-parse","HEAD"), self.old)
         self.assertFalse(update.git("status","--porcelain"))
 
+    def test_pinned_rollback_checks_settings_before_disabling(self):
+        remote = Path(update.REMOTE)
+        self.git(remote, "tag", "v2.1.0", self.old)
+        update.install("2.1.0", "2.2.0")
+        installed = update.git("rev-parse","HEAD")
+        with patch.object(update, "PREVIOUS", {"2.2.0": ("2.1.0", self.old)}), \
+             patch.object(update, "compatible", side_effect=update.Failure("incompatible")) as check, \
+             patch.object(update, "reenable") as enable:
+            with self.assertRaisesRegex(update.Failure, "incompatible"):
+                update.install("2.2.0", "2.1.0", rollback=True)
+            self.assertEqual(update.git("rev-parse","HEAD"), installed)
+            enable.assert_not_called()
+            check.side_effect = None
+            original = update.run
+
+            def execute(*args, **kwargs):
+                if args[:3] == ("omarchy", "plugin", "disable"):
+                    return b""
+                return original(*args, **kwargs)
+
+            with patch.object(update, "run", execute):
+                update.install("2.2.0", "2.1.0", rollback=True)
+            self.assertEqual(update.git("rev-parse","HEAD"), self.old)
+            self.assertEqual(self.config.with_suffix(".before-rollback.json").read_bytes(), self.config.read_bytes())
+            enable.assert_called_once()
+
     def test_refuses_a_different_origin_before_fetch(self):
         self.git(self.root, "remote", "set-url", "origin", "https://example.invalid/other.git")
         with self.assertRaisesRegex(update.Failure, "wrongOrigin"):

@@ -2,6 +2,7 @@ import QtQuick
 import Quickshell
 import qs.Commons
 import qs.Commons as Commons
+import qs.services as Services
 import "Plugin" as Plugin
 import "Plugin/settings" as Editor
 import "Plugin/Config.js" as Config
@@ -14,6 +15,11 @@ ShellRoot {
   property string out: Quickshell.env("NT_OUTPUT")
   property var preferences: store
   property var translations: strings
+  property var automation: ({workspace:"2",days:{}})
+  property bool locked:false
+  property string layout:"us,ru"
+  property var converter:conversion
+  Plugin.Selection { id:conversion; host:root }
   property QtObject updates: QtObject {
     property bool unread: true
     property bool available: false
@@ -53,6 +59,27 @@ ShellRoot {
   }
   Plugin.PluginStrings { id: strings; preference: root.options.uiLanguage }
   Plugin.Preferences { id: store; directory: root.out + "/" }
+  WatchedFile { id:manifest; path:decodeURIComponent(Qt.resolvedUrl("Plugin/manifest.json").toString().replace(/^file:\/\//,"")) }
+  Services.PluginRegistry {
+    id:registry
+    pluginsDir:root.out+"/plugins"
+    property var mock:({bar:{layout:{centerEnd:[{id:"omarchy.keyboard-layout",settings:{custom:true}}]}},plugins:[{id:"osd.language_nt"}]})
+    shellConfigProvider:() => mock
+    shellConfigMutator:fn => fn(mock)
+  }
+  function lifecycle() {
+    const id = "osd.language_nt", stock = "omarchy.keyboard-layout"
+    registry.installedPlugins = {[id]:JSON.parse(manifest.text),[stock]:{id:stock,kinds:["bar-widget"],__isFirstParty:true}}
+    for (let i=0;i<2;++i) {
+      registry.setEnabled(id,true)
+      registry.setEnabled(id,true)
+      const entries = registry.mock.bar.layout.centerEnd
+      interactions.check(entries.length === 1 && entries[0].id === id && registry.isEnabled(id),"replace in place")
+      registry.setEnabled(id,false)
+      interactions.check(entries.length === 1 && entries[0].id === stock && entries[0].settings.custom &&
+        !registry.isEnabled(id) && registry.isEnabled(stock),"restore stock widget")
+    }
+  }
   WatchedFile { id: dark; path: Quickshell.env("OMARCHY_PATH") + "/themes/catppuccin/colors.toml" }
   WatchedFile { id: light; path: Quickshell.env("OMARCHY_PATH") + "/themes/catppuccin-latte/colors.toml" }
   FloatingWindow {
@@ -83,11 +110,11 @@ ShellRoot {
         visible: !pane.visible && root.frame < 33
         anchors.centerIn: parent
         width: 840
-        height: 552
+        height: 640
         color: scene.color
         Grid {
           anchors.centerIn: parent
-          rows: 6
+          rows: 10
           columns: 2
           flow: Grid.TopToBottom
           Repeater {
@@ -95,7 +122,7 @@ ShellRoot {
             Item {
               required property string modelData
               width: 420
-              height: 88
+              height: 63
               Text {
                 anchors.verticalCenter: parent.verticalCenter
                 x: 24
@@ -115,6 +142,7 @@ ShellRoot {
                 selection: root.frame >= 10 && root.frame < 21 ? 1 : 0
                 translations: strings
                 expanded: root.frame >= 6 && root.frame < 25
+                scale:Math.min(1,60/height)
                 onImplicitWidthChanged: if (root.ready && (implicitWidth > 310 || implicitWidth < 1)) console.error("Bad width", mode)
               }
             }
@@ -179,6 +207,7 @@ ShellRoot {
       Style.reduceMotion = false
       Commons.Color.loadShell("")
       Commons.Color.loadColors(dark.text)
+      root.lifecycle()
       root.ready = true
       tick.start()
     }

@@ -41,6 +41,11 @@ Item {
   property bool previewing: false
   property string exampleOutput: ""
   property string exampleApp: ""
+  property string exampleWorkspace: ""
+  property string exampleCode: ""
+  property string initialSection: ""
+  property bool typingPreview: false
+  property var previewPatch: null
   property int demoIndex: -1
   property var overlayLayers: ({})
   property string app: ""
@@ -65,7 +70,27 @@ Item {
   readonly property var activeApp: ToplevelManager.activeToplevel?.appId || Hyprland.activeToplevel?.lastIpcObject?.class || ""
   readonly property var applications: settingsOpen ? [...new Set(ToplevelManager.toplevels.values.map(w => w.appId)
     .filter(id => id && /^[\w. :+-]{1,100}$/.test(id) && !(id in Object.prototype)).map(id => id.toLowerCase()))].sort() : []
-  function forOutput(name) { return Config.resolve(store.values, name, previewing ? exampleApp : app, theme) }
+  readonly property var automation: rules
+  readonly property var liveOptions: Config.resolve(store.values,activeOutput,activeApp,theme,rules.workspace,codes[index])
+  function forOutput(name) {
+    const o = Config.resolve(store.values,name,previewing ? exampleApp : app,theme,
+      exampleWorkspace || rules.workspace,exampleCode || codes[selection])
+    if (previewing && previewPatch) return Object.assign(o,previewPatch)
+    if (!previewing && rules.policy.other) o.placement = "grid"
+    return o
+  }
+  function modeFor(o) {
+    if (previewing) return o.style
+    const base = Config.profile(o,app,fullscreen,codes[index])
+    return base === "hide" ? base : rules.policy.style || base
+  }
+  function tryOptions(patch) { previewPatch = patch; reveal(null,true,undefined,"sample") }
+  function typing() {
+    if (locked || settingsOpen || previewing && showing) return
+    if (showing && currentOptions.hideOnType && rows.includes("layout")) { dismiss(); return }
+    if (liveOptions.miniEnabled && liveOptions.miniTyping && !liveOptions.miniHide && !showing)
+      reveal(null,false,undefined,"typing")
+  }
   function sound(kind, on) { sources.play(kind,on,true) }
   readonly property var dock: {
     try { return JSON.parse(shellConfig.text).dock || {} } catch (_) { return {} }
@@ -87,12 +112,15 @@ Item {
   Local.Preferences { id: store; directory: root.home }
   WatchedFile { id: themeName; path: Commons.Color.stateHome + "/omarchy/current/theme.name" }
   Local.Sensors { id: sources; host: root }
+  Local.Automation { id: rules; host: root }
+  Local.Selection { id: conversion; host: root }
+  readonly property var converter: conversion
   Local.Updates { id: updater; host: root }
   readonly property var updates: updater
   property string message: ""
   function extra(title, detail) {
-    const opts = Config.resolve(store.values,target,activeApp,theme)
-    if (locked || settingsOpen || Config.profile(opts,activeApp,!!ToplevelManager.activeToplevel?.fullscreen) === "hide") return
+    if (locked || settingsOpen || rules.policy.other || rules.policy.essentials || rules.policy.style === "hide"
+        || Config.profile(liveOptions,activeApp,!!ToplevelManager.activeToplevel?.fullscreen) === "hide") return
     message = title + "   " + detail
     clearMessage.restart()
   }
@@ -100,6 +128,29 @@ Item {
     if (options.insertMode) extra("Insert",strings.t(overwrite ? "panel.overwrite" : "panel.insert"))
   }
   Timer { id: clearMessage; interval: 1900; onTriggered: root.message = "" }
+  Loader {
+    active: root.caps && root.liveOptions.persistentCaps && !root.locked && !root.settingsOpen && !root.showing
+      && !rules.policy.essentials && !rules.policy.other && rules.policy.style !== "hide"
+      && Config.profile(root.liveOptions,root.activeApp,!!ToplevelManager.activeToplevel?.fullscreen) !== "hide"
+    sourceComponent: PanelWindow {
+      screen: Quickshell.screens.find(s => s.name === root.activeOutput) || Quickshell.screens[0]
+      anchors.top: true; anchors.right: true
+      margins.top: Style.space(10); margins.right: Style.space(12)
+      implicitWidth: Style.space(28); implicitHeight: implicitWidth
+      color: "transparent"; exclusiveZone: 0
+      mask: Region {}
+      WlrLayershell.namespace: "language-nt-caps"
+      WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
+      WlrLayershell.layer: WlrLayer.Overlay
+      Rectangle {
+        anchors.fill: parent; radius: Style.cornerRadius; color: Commons.Color.popups.background
+        Text {
+          anchors.centerIn: parent; font.pixelSize: Style.space(17); text: "⇪"
+          textFormat: Text.PlainText; color: Commons.Color.warning
+        }
+      }
+    }
+  }
   Loader {
     active: !!root.message && !root.locked
     sourceComponent: PanelWindow {
@@ -142,25 +193,36 @@ Item {
     if (locked || (!kind && !codes[index])) return
     exampleOutput = scope === "screens" ? subject : ""
     exampleApp = scope === "profiles" ? subject : ""
+    exampleWorkspace = scope === "workspaces" ? subject : ""
+    exampleCode = scope === "languages" ? subject : ""
+    if (scope !== "sample") previewPatch = null
+    const typing = scope === "typing"
     const now = Date.now()
     const key = kind || (codes.join(",") + ":" + index)
-    if (!preview && !kind && key === lastKey && now - lastSwitch < 80) return
+    if (!typing && !preview && !kind && key === lastKey && now - lastSwitch < 80) return
+    if (!preview && !typing && scope !== "warning") {
+      for (const k of card?.keys || [kind || "layout"]) rules.event(k)
+      if (rules.policy.style === "hide" || (kind && rules.policy.essentials)) return
+    }
     const source = preview ? null : card?.device || keyboard
     const keep = showing && previewing === !!preview && output === target && (preview || app === activeApp)
       && (preview || Locks.same(sourceDevice, source))
-    output = target
+    typingPreview = typing
+    output = !preview && rules.policy.other ? monitors.find(n => n !== activeOutput) || "" : target
+    if (!output) { dismiss(); return }
     const active = Hyprland.activeToplevel?.lastIpcObject
     const window = ToplevelManager.activeToplevel
     app = activeApp || active?.initialClass || ""
     fullscreen = window ? window.fullscreen : !!active?.fullscreen
     previewing = !!preview
+    if (!kind || !keep) demoIndex = exampleCode ? Math.max(0,codes.indexOf(exampleCode)) : demo === undefined ? -1 : demo
     streak = !kind && !preview && keep && rows[rows.length - 1] === "layout" && now - lastSwitch < 520 ? streak + 1 : 1
-    const outputs = options.activeMonitorOnly || exampleOutput ? [output] : monitors
+    const outputs = options.activeMonitorOnly || exampleOutput || rules.policy.other ? [output] : monitors
     const next = []
     let accepted = false
     for (const name of outputs) {
       const opts = name === output ? currentOptions : forOutput(name)
-      const style = preview ? opts.style : Config.profile(opts, app, fullscreen)
+      const style = modeFor(opts)
       if (style === "hide") continue
       const keys = (card?.keys || [kind || "layout"]).filter(k => preview || k === "layout" || opts[k+"Lock"])
       if (keys.length) accepted = true
@@ -169,13 +231,11 @@ Item {
       if (view) next.push(view)
     }
     if (!accepted) { if (!next.length) dismiss(); return }
-    lastSwitch = preview ? 0 : now
-    lastKey = key
+    if (!typing) { lastSwitch = preview ? 0 : now; lastKey = key }
     if (card) lockCard = card
     sourceDevice = source
-    if (!preview) sources.play(kind || "layout", !kind || !!card.device[kind+"Lock"], false)
+    if (!preview && !typing && scope !== "warning" && !rules.policy.mute) sources.play(kind || "layout", !kind || !!card.device[kind+"Lock"], false)
     sources.sample(keep)
-    if (!kind || !keep) demoIndex = demo === undefined ? -1 : demo
     views = next
     showing = true
     sequence++
@@ -206,11 +266,11 @@ Item {
   }
   Timer { id: hide; onTriggered: root.expire() }
   onLockedChanged: {
-    if (locked) { dismiss(); message = ""; settingsOpen = false; clearLocks() }
+    if (locked) { conversion.clear(); initialSection = ""; dismiss(); message = ""; settingsOpen = false; clearLocks() }
     else if (initialized) refresh()
   }
   onMonitorsChanged: if (showing && !monitors.includes(output)) dismiss()
-  onSettingsOpenChanged: if (!settingsOpen) { store.end(); store.flush() } else Qt.callLater(updater.opened)
+  onSettingsOpenChanged: if (!settingsOpen) { conversion.clear(); initialSection = ""; store.end(); store.flush() } else Qt.callLater(updater.opened)
   Loader {
     active: root.settingsOpen
     sourceComponent: Local.Settings { controller: root }
@@ -223,6 +283,12 @@ Item {
     function insertMode(overwrite: bool): void { root.insert(overwrite) }
     function scrollLock(): void { sources.scroll() }
     function settings(): void { root.settingsOpen = !root.locked }
+    function convert(): string {
+      if (root.locked || !root.options.convertEnabled || root.settingsOpen) return "unavailable"
+      root.initialSection = "convert"
+      conversion.start(true)
+      return "ok"
+    }
     function close(): void { root.settingsOpen = false; root.dismiss() }
     function refresh(): void { root.refresh() }
     function exportConfig(): void { store.exportConfig() }
@@ -241,6 +307,7 @@ Item {
           (!sources.firstFrame || !["pointer","caret"].includes(root.forOutput(v.name).placement)) &&
           sources.placement(root.forOutput(v.name)) !== "hide"), language: strings.language, version:Releases.current,
         updateAvailable:updater.available, latest:updater.latest, updateError:updater.problem,
+        bar:rules.widgetReady, recording:rules.recording,dnd:rules.dnd, mini:root.liveOptions.miniEnabled,
         caretSource:sources.caretSource, fallbackReason:sources.lastFallback, bridge:sources.bridge, access:sources.listening,
         effectivePlacement:sources.placement(root.currentOptions),
         placement: root.currentOptions.placement, caretAvailable: !!sources.caret, theme: root.theme,
@@ -319,8 +386,7 @@ Item {
     const first = !initialized
     initialized = true
     if (first && codes.length > 1) warmOutput = target
-    const opts = !options.activeMonitorOnly ? {capsLock:true,numLock:true}
-      : locks.changes.length ? Config.resolve(store.values, target, activeApp, theme) : options
+    const opts = !options.activeMonitorOnly ? {capsLock:true,numLock:true} : liveOptions
     const card = locks.changes.length ? Locks.presentation(locks.changes, opts) : null
     const layoutChanged = (codes.length > 1 || engine) && ((changed && !engine) || (first && options.showOnStartup))
     // A single devices response can confirm both a layout and one or two locks.

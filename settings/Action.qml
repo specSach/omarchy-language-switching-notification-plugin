@@ -73,6 +73,6 @@ Rectangle {
   }
   Ui.PanelToolTip {
     visible: !!action.tip && action.hovered && !hit.pressed
-    text: action.tip
+    text: action.tip.replace(/[<>]/g,"")
   }
 }

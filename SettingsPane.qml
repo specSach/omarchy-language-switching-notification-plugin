@@ -21,10 +21,29 @@ BorderSurface {
   property bool placing: false
   property string highlight: ""
   property bool slow: false
-  readonly property var opts: !scope ? controller.options : Config.resolve(prefs.values,
-    scope === "screens" ? subject : "", scope === "profiles" ? subject : "", controller.theme || "")
+  property var draft: null
+  property var base: null
+  function stage(data) {
+    base = prefs.values
+    draft = Object.assign({},data)
+    navigate("compare")
+  }
+  function finish(accept) {
+    const changes = draft
+    draft = null
+    if (accept && (base !== prefs.values || !write(changes))) { draft = changes; prefs.problem = "JSON: conflict"; return }
+    navigate("")
+  }
+  Component.onCompleted: {
+    if (controller.initialSection) navigate(controller.initialSection)
+    else if (controller.automation && !prefs.introduced && !prefs.diskText) navigate("wizard")
+  }
+  readonly property var opts: draft && ["compare","wizard"].includes(section) ? Object.assign({},controller.options,draft)
+    : !scope ? controller.options : Config.resolve(prefs.values,
+    scope === "screens" ? subject : "", scope === "profiles" ? subject : "", controller.theme || "",
+    scope === "workspaces" ? subject : "", scope === "languages" ? subject : "")
   readonly property bool mapping: tab === 1 && (!section || section === "zones")
-  readonly property bool showSample: !mapping && !["news","about","themes","screens","apps","devices","sounds","avoidance"].includes(section)
+  readonly property bool showSample: !mapping && ["","palette","layouts","profile","tuning","presets","designer","mini","wizard"].includes(section)
   readonly property var applicationNames: controller.applications || []
   readonly property color ink: Commons.Color.popups.text
   readonly property color accent: Commons.Color.accent
@@ -66,6 +85,10 @@ BorderSurface {
     return strings.t("choice." + value, Copy.get(value,strings.language) || value[0].toUpperCase() + value.slice(1))
   }
   function navigate(next, group, id) {
+    if (["compare","wizard"].includes(next)) {
+      if (!draft) { base = prefs.values; draft = {} }
+    } else draft = null
+    if (section === "wizard" && next !== "wizard") prefs.welcomeDone()
     highlight = ""
     scope = group || ""
     subject = id || ""
@@ -77,7 +100,7 @@ BorderSurface {
     transition.restart()
   }
   function back() {
-    if (scope) navigate(scope === "screens" ? "screens" : "apps")
+    if (scope) navigate(scope === "profiles" ? "apps" : scope)
     else navigate(section === "zones" ? "avoidance" : "")
   }
   function mapValue(map, key, value) {
@@ -89,6 +112,12 @@ BorderSurface {
   }
   function write(changes) {
     if (!changes) return false
+    if (draft && ["compare","wizard"].includes(section)) {
+      const patch = Object.assign({},draft,changes)
+      for (const k of Object.keys(patch)) if (patch[k] === undefined) delete patch[k]
+      draft = patch
+      return true
+    }
     const name = controller.theme || ""
     const rule = scope === "profiles" ? Config.rule(prefs.values,subject) : prefs.values[scope]?.[subject]
     const next = Object.assign({},scope ? rule : prefs.values)
@@ -109,7 +138,8 @@ BorderSurface {
   function resetOption(key) { if (key !== "preset") write({[key]:undefined}) }
   function set(key, value) {
     if (key === "preset") write(Config.presetData(opts,value))
-    else if (Config.globals.includes(key)) prefs.update(key,value)
+    else if (key === "style" && opts.designer) write({style:value,designer:false})
+    else if (Config.globals.includes(key) && !draft) prefs.update(key,value)
     else if (!write({[key]:value})) return
     if (["style", "preset", "showIcon", "showLabel", "showAllLayouts", "uiLanguage"].includes(key)) preview.reset()
     if (key === "motion") preview.play("layout")
@@ -137,6 +167,11 @@ BorderSurface {
     else closeRequested()
   }
   function search() { finder.open() }
+  function favorite(hit) {
+    const keys = opts.favorites
+    prefs.update("favorites",keys.includes(hit.key) ? keys.filter(k => k !== hit.key) : keys.concat(hit.key))
+  }
+  readonly property var starred: section === "favorites" ? finder.results("").filter(h => opts.favorites.includes(h.key)) : []
   function locate(key, index, page) {
     tab = index
     navigate(page || "")
@@ -180,7 +215,8 @@ BorderSurface {
   function testLock(kind) { preview.play(kind, true) }
   function replay() { preview.replay() }
   function demo() {
-    if (scope) controller.scopedPreview(scope,subject)
+    if (draft) controller.tryOptions(draft)
+    else if (scope) controller.scopedPreview(scope,subject)
     else preview.play(preview.kind, true)
   }
   onTabChanged: navigate("")
