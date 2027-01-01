@@ -8,7 +8,7 @@ I switch between English and Russian throughout the day. I wanted to see the res
 
 The animation compares all 11 styles. On the desktop you get a single card. Switching again updates it in place, without stealing focus or adding entries to notification history.
 
-**New in 2.0:** select **Position → Placement → Free → Move on desktop**. Drag the card and press `Enter`. [More on placement](#position).
+**New in 2.1:** [release history and updates](#updates) in Settings, first-frame pointer placement and [Wayland text caret support](#caret).
 
 <a id="install"></a>
 ## Install
@@ -46,7 +46,7 @@ omarchy plugin remove osd.language_nt
 omarchy-shell osd.language_nt settings
 ```
 
-With the optional [menu entry](#integration), use **Setup → Keyboard → Language OSD_nt**.
+With the optional [menu entry](#integration), use **Setup → Keyboard → Language OSD Settings**. For an existing entry, change just its `label`.
 
 <img src="docs/settings-en.png" width="810" alt="Settings with sidebar navigation, a pinned preview and appearance controls">
 
@@ -67,6 +67,17 @@ The preview stays in view as you scroll. Changes save automatically. Click the s
 | `↑` / `↓`, `Enter` or `Space` | Navigate sections and lists, select an option |
 | `←` / `→` | Adjust a slider or change the panel language |
 | `Esc` | Cancel editing, dismiss a list or dialog, or close the panel |
+
+<a id="updates"></a>
+### What's new and updates
+
+Select **What's new** at the bottom of the sidebar. Click a version to expand its notes. The history works offline. Opening it clears the **NEW** badge.
+
+<img src="docs/news-en.png" width="810" alt="Light theme release history with new features, improvements and fixes">
+
+In **About**, check GitHub manually or disable automatic checks. By default, opening Settings triggers a check at most once every 24 hours. This requires Python and access to `api.github.com`. The version, check time and read marker are stored separately in `~/.local/state/omarchy/osd.language_nt.updates.json`.
+
+When a stable release is available, choose **Release notes** to view it on GitHub or **Update** to install it. This requires a clean `main` branch of the official Git checkout. The plugin validates the tagged release in a temporary directory, backs up existing preferences to `~/.config/omarchy/osd.language_nt.before-update.json`, then fast-forwards to the tag. A failed final validation triggers a rollback. If Omarchy closes Settings while reloading the plugin, reopen it. Choose **Restart shell** to load the new version. The `omarchy plugin update` command above follows the branch tip, which can be newer than the release.
 
 ### Appearance
 
@@ -108,7 +119,22 @@ Use the mouse or arrow keys to pick one of nine positions on the [monitor diagra
 
 <img src="docs/free-en.png" width="810" alt="Free placement on the monitor diagram and Move on desktop button">
 
-**Mouse pointer** samples the position on show. Enable **Follow pointer** to keep tracking until the card disappears. **Text caret** uses AT-SPI coordinates without requesting editor contents. Some Wayland apps omit screen coordinates or supply local coordinates. The grid anchor is the fallback when no usable point is available. Set the preferred side and distance; near an edge the card can flip sides.
+**Mouse pointer** samples the position before the first visible frame. Enable **Follow pointer** to keep tracking until the card disappears. Set the preferred side and distance; near an edge the card can flip sides.
+
+<a id="caret"></a>
+**Text caret** uses Wayland or AT-SPI geometry for the focused window without requesting editor contents. Under **If caret is unavailable**, select the pointer (default), the last point in the same window (up to 3 seconds, then grid), grid, free position or hide. After switching layouts, **About → Diagnostics** shows the last source and any fallback reason.
+
+**foot and Telegram Desktop.** An optional native Hyprland plugin exposes the Wayland rectangle for clients without AT-SPI geometry. Tested on Hyprland 0.57.2 with Fcitx5 running. Building requires `gcc`, `pkgconf`, `jq` and headers matching the running Hyprland:
+
+```sh
+cd ~/.config/omarchy/plugins/osd.language_nt
+bash helpers/caret.sh build
+bash helpers/caret.sh load
+```
+
+The bridge is stored under `~/.local/share/omarchy/osd.language_nt/` and loads when caret placement is enabled. After a Hyprland upgrade, start a new session and rebuild. Without a compatible bridge, AT-SPI and the selected fallback still work.
+
+Keep IME enabled in `foot`. Fully quit Telegram Desktop, including the tray icon, and launch `env QT_IM_MODULE=wayland telegram-desktop`. The tested input field in Telegram 7.5.4 did not report Wayland coordinates with `QT_IM_MODULE=fcitx`. Support depends on the active field and client protocol implementation.
 
 **Smart placement → Exclusion zones** lets you draw up to eight rectangles. Click a list entry to remove it. The card moves to the nearest free position, or stays at the requested on-screen location if nothing fits. Notification stacks and the system OSD use estimated bounds.
 
@@ -165,7 +191,7 @@ Caps Lock uses ⇪ and the theme's warning color, Num Lock uses `123` and the ac
 {
   "setup.keyboard.language_nt": {
     "icon": "󰌌",
-    "label": "Language OSD_nt",
+    "label": "Language OSD Settings",
     "action": "omarchy-shell osd.language_nt settings"
   }
 }
@@ -233,6 +259,8 @@ Free placement with a top-right exclusion zone and a terminal override:
 | `placement`, `freeX`, `freeY` | `grid`, `50`, `50` | `grid`, `free`, `pointer`, `caret`; 0–100%, four decimal places |
 | `snap`, `respectBar`, `avoidDock`, `avoidOsd` | `true` | Guides and system panel clearance |
 | `followPointer`, `avoidPointer`, `avoidNotices` | `false` | Follow the pointer, avoid pointer or notifications |
+| `caretFallback` | `pointer` | `pointer`, `recent`, `grid`, `free`, `hide` |
+| `autoCheck` | `true` | Check for stable releases on opening Settings at most once a day |
 | `side`, `pointerGap` | `auto`, `14` | `auto`, `above`, `below`, `left`, `right`; 0–96 |
 | `zones` | `[]` | Up to eight `{x,y,w,h}` percentage rectangles, minimum width and height 1% |
 | `customLook`, `backgroundColor`, `textColor`, `accentColor`, `borderColor` | `false`, theme colors | `#RRGGBB` |
@@ -322,6 +350,6 @@ The service runs inside `omarchy-shell`. `xkbcli` supplies names on startup. Kno
 
 Optional dependencies: `python` for Scroll Lock and pointer tracking (up to 30 queries per second only while visible), `python-gobject` and `at-spi2-core` for caret and Insert events, PipeWire's `pw-play` for sounds and UPower for battery warnings. The AT-SPI helper listens for events while configured and the session is unlocked.
 
-From the repository root run `node --test`, `omarchy plugin validate .`, `bash tests/render.sh ru` and `bash tests/render.sh en`. Add an output directory as the second render argument to save the frames. Node is only required for tests.
+From the repository root run `node --test`, `python3 -B -m unittest discover -s tests`, `omarchy plugin validate .`, `bash tests/render.sh ru` and `bash tests/render.sh en`. Add an output directory as the second render argument to save the frames. Node is only required for tests.
 
 [Report a bug or suggest a feature](https://github.com/specSach/omarchy-language-switching-notification-plugin/issues/new/choose) · [Releases](https://github.com/specSach/omarchy-language-switching-notification-plugin/releases)
