@@ -4,9 +4,11 @@
 
 I switch between English and Russian throughout the day. I wanted to see the result as I typed, without looking up at the bar. This Omarchy Shell plugin shows a small, click-through keyboard indicator at the bottom right of the focused monitor.
 
-![Five styles showing English and Russian keyboard layouts](docs/styles-en.gif)
+![Eleven styles showing English and Russian keyboard layouts](docs/styles-en.gif)
 
-The animation compares all five styles. On the desktop you get a single card. Switching again updates it in place, without stealing focus or adding entries to notification history.
+The animation compares all 11 styles. On the desktop you get a single card. Switching again updates it in place, without stealing focus or adding entries to notification history.
+
+**New in 2.0:** select **Position → Placement → Free → Move on desktop**. Drag the card and press `Enter`. [More on placement](#position).
 
 <a id="install"></a>
 ## Install
@@ -58,6 +60,9 @@ The preview stays in view as you scroll. Changes save automatically. Click the s
 |---|---|
 | `Ctrl+1` … `Ctrl+5` | Appearance, Position, Motion, Indicators, Behavior |
 | `Ctrl+P` | Preview on the desktop |
+| `Ctrl+F` | Search by English or Russian label or JSON key |
+| `Ctrl+Z` / `Ctrl+Shift+Z` | Undo / redo. Up to 30 actions per session; a slider drag counts as one action |
+| Right-click | Reset a toggle, selector or slider. In a profile this restores the inherited value |
 | `Tab` / `Shift+Tab` | Next / previous control |
 | `↑` / `↓`, `Enter` or `Space` | Navigate sections and lists, select an option |
 | `←` / `→` | Adjust a slider or change the panel language |
@@ -69,7 +74,9 @@ Open **Style** and hover over the thumbnails or use the arrow keys to preview a 
 
 ![Previewing a style before saving it](docs/picker-en.gif)
 
-The panel hides irrelevant controls without clearing their values. For example, the caption toggle is only visible in Classic. Find system corners under **Advanced**.
+The panel hides irrelevant controls without clearing their values. For example, the caption toggle is only visible in Classic.
+
+Use **Colors and sizing** to adjust text, icons, padding and corner radius. Enable custom colors to use the swatches or enter `#RRGGBB`. Text contrast is checked automatically. In **Per-layout appearance**, choose an original code to customize its short label, name, accent and icon. Names and icons appear in styles that include those elements.
 
 | Style | Behavior |
 |---|---|
@@ -78,6 +85,12 @@ The panel hides irrelevant controls without clearing their values. For example, 
 | Minimal | Icon and layout codes without the caption. |
 | Typography | Larger code and the language name translated into the display language. |
 | Micro | Only the active code. |
+| Keycap | A raised key with a press animation. |
+| Underline | A line below the selected code. |
+| Status | Colored dot and language name. |
+| Dot | Color alone. Use per-layout colors if your theme has similar accents. |
+| Terminal | A prompt such as `> layout: EN_`. |
+| Split | Rectangular code badge next to the language name. |
 
 Presets change a set of appearance and timing options. **Balanced** pairs Dynamic with Liquid, **Subtle** pairs Minimal with Slide, **Focus** pairs Micro with Roll and **Original** pairs Classic with Slide. They preserve your placement, profiles and custom codes.
 
@@ -91,13 +104,21 @@ Presets change a set of appearance and timing options. **Balanced** pairs Dynami
 
 Use the mouse or arrow keys to pick one of nine positions on the [monitor diagram](docs/position-en.png). Corners use both margins, side centers use the margin for their edge, and the center stays centered. Margins are measured before shell scaling.
 
+**Free placement:** drag on the diagram to apply on release, or choose **Move on desktop** for full-screen editing. Drag the card or click where it should go. Hold `Shift` while dragging to bypass snapping to edges and center. Arrow keys move one logical pixel, or ten with `Shift`. Press `Enter` to save or `Esc` to cancel. Coordinates are percentages of available travel after subtracting the card dimensions: `0, 0` is top left, `100, 100` bottom right.
+
+<img src="docs/free-en.png" width="810" alt="Free placement on the monitor diagram and Move on desktop button">
+
+**Mouse pointer** samples the position on show. Enable **Follow pointer** to keep tracking until the card disappears. **Text caret** uses AT-SPI coordinates without requesting editor contents. Some Wayland apps omit screen coordinates or supply local coordinates. The grid anchor is the fallback when no usable point is available. Set the preferred side and distance; near an edge the card can flip sides.
+
+**Smart placement → Exclusion zones** lets you draw up to eight rectangles. Click a list entry to remove it. The card moves to the nearest free position, or stays at the requested on-screen location if nothing fits. Notification stacks and the system OSD use estimated bounds.
+
 With **Only one monitor** enabled, Auto follows the focused screen at the time of the event. Choose a specific connector to pin the card. Disconnecting it falls back to the focused output. Disable the toggle to show on every monitor.
 
 The bar's reserved space is respected. Overlap avoidance adds room for the dock using Omarchy's sizing rules, recognized edge keyboards and the stock bottom-center OSD. Unrecognized third-party overlays may need manual margins.
 
 ### Motion
 
-Click the number next to a slider, type an exact value and press `Enter`. Expand **Transition times** to adjust enter, switch and exit timings. **Additional effects** contains row motion, crossfading language names and the countdown line.
+Click the number next to a slider, type an exact value and press `Enter`. **Advanced** contains timing, row motion, name crossfades and the countdown line. In **Motion editor**, pick separate enter and exit effects, direction, zoom, travel and Bézier easing. Slow playback only affects the sample.
 
 ![Transitions between Caps Lock, layout and Num Lock](docs/motion-en.gif)
 
@@ -111,6 +132,10 @@ The **Motion** tab has separate controls for combining layouts with locks, anima
 - **Adaptive speed** shortens travel on repeated switches and skips the transition from the fifth quick change. Omarchy's animation toggle takes precedence. The countdown line is optional and off by default.
 
 ### Behavior
+
+In **Applications**, pick a running app or type its ID. For a display, use **Position → Monitor profiles**. Override individual settings such as style, placement, timing or visibility. Later values win: global settings → current theme → monitor → application. Each monitor has its own row timers.
+
+**My presets** captures appearance, motion, placement and core indicator settings. Enter a name, choose an icon and save. Apply, rename, duplicate, export or delete from the list. Single-preset export replaces `~/.config/omarchy/osd.language_nt.preset.json`; import adds one uniquely named preset. **Theme presets** links a copy to the current theme. Appearance edits then stay with that theme. Remove the link to restore global values.
 
 Smart profiles select Minimal for supported terminals and editors, Dynamic for Telegram and common browsers, and Micro for games and fullscreen windows. Fullscreen Impress presentations hide the card. Detection is based on window IDs and cannot identify every application.
 
@@ -126,6 +151,10 @@ Caps Lock uses ⇪ and the theme's warning color, Num Lock uses `123` and the ac
 - Press both keys in quick succession on the same keyboard to see two rows. The last changed key appears in bold. Turn off **Combine notifications** to show only the latest change.
 - Optionally show active lock icons on layout changes. This is off by default.
 - The **▷** buttons next to Caps Lock and Num Lock work even with notifications disabled. Click again before the card disappears to preview the opposite state. Previews never change keyboard state.
+
+**Extra indicators** are off by default. Scroll Lock requires the binding below and a readable LED in `/sys/class/leds`. Insert/Overwrite needs an app that exposes `overwrite-mode` or `overwrite` via AT-SPI, or sends the state via IPC. Keyboard connections use Hyprland's device list. Mouse and keyboard battery warnings require UPower percentage readings.
+
+**Sounds** are off by default. Select from four short effects for layouts, Caps Lock and Num Lock, adjust volume or set a separate off sound. For a local sample, put a WAV file in `~/.config/omarchy/osd.language_nt.sounds/`, enter its filename without the path and choose **Local file**. Click ▷ to listen. Keep it short: playback is limited to 48,000 samples and 1.8 seconds.
 
 <a id="integration"></a>
 ## Optional integration
@@ -149,6 +178,12 @@ hl.bind("Caps_Lock", hl.dsp.event("osd.language_nt:caps"), { non_consuming = tru
 hl.bind("Num_Lock", hl.dsp.event("osd.language_nt:num"), { non_consuming = true, ignore_mods = true })
 hl.bind("Caps_Lock", hl.dsp.event("osd.language_nt:caps:up"), { release = true, non_consuming = true, ignore_mods = true })
 hl.bind("Num_Lock", hl.dsp.event("osd.language_nt:num:up"), { release = true, non_consuming = true, ignore_mods = true })
+```
+
+Optional Scroll Lock binding:
+
+```lua
+hl.bind("Scroll_Lock", hl.dsp.event("osd.language_nt:scroll"), { release = true, non_consuming = true, ignore_mods = true })
 ```
 
 Run `hyprctl reload` followed by `hyprctl configerrors`. The latter should be empty. The bindings pass input through. XKB may clear the lock only on release. The plugin compares each physical keyboard with its own previous state and skips unconfirmed or conflicting transitions. Without release bindings a long hold can result in a missed unlock. Remove the snippets if you uninstall the plugin.
@@ -178,12 +213,42 @@ For a single code with a fixed 700 ms timeout:
 { "style": "micro", "displayDuration": 700, "adaptiveTimer": false }
 ```
 
+Free placement with a top-right exclusion zone and a terminal override:
+
+```json
+{
+  "placement": "free", "freeX": 72.5, "freeY": 85,
+  "zones": [{ "x": 75, "y": 0, "w": 25, "h": 30 }],
+  "profiles": { "foot": { "style": "terminal", "placement": "caret", "position": "top" } },
+  "themes": { "catppuccin": { "material": "soft" } }
+}
+```
+
 <details>
 <summary><b>All settings, ranges and defaults</b></summary>
 
 | Key | Default | Values |
 |---|---|---|
-| `style` | `dynamic` | `dynamic`, `classic`, `minimal`, `typography`, `micro` |
+| `style` | `dynamic` | `dynamic`, `classic`, `minimal`, `typography`, `micro`, `keycap`, `underline`, `status`, `dot`, `terminal`, `split` |
+| `placement`, `freeX`, `freeY` | `grid`, `50`, `50` | `grid`, `free`, `pointer`, `caret`; 0–100%, four decimal places |
+| `snap`, `respectBar`, `avoidDock`, `avoidOsd` | `true` | Guides and system panel clearance |
+| `followPointer`, `avoidPointer`, `avoidNotices` | `false` | Follow the pointer, avoid pointer or notifications |
+| `side`, `pointerGap` | `auto`, `14` | `auto`, `above`, `below`, `left`, `right`; 0–96 |
+| `zones` | `[]` | Up to eight `{x,y,w,h}` percentage rectangles, minimum width and height 1% |
+| `customLook`, `backgroundColor`, `textColor`, `accentColor`, `borderColor` | `false`, theme colors | `#RRGGBB` |
+| `opacity`, `outlineWidth`, `cornerSize` | `100`, `1`, `10` | 10–100%, 0–6, 0–48 |
+| `paddingSize`, `textSize`, `iconSize` | `100` | 40–200%, 75–150%, 60–160% |
+| `enterEffect`, `exitEffect`, `direction` | `auto` | `auto`, `slide`, `zoom`, `fade`; direction `auto`, `up`, `down`, `left`, `right` |
+| `zoom`, `travel` | `3`, `10` | 0–20%, 0–64 |
+| `easing`, `x1`, `y1`, `x2`, `y2` | `standard`, `20`, `80`, `30`, `100` | `standard`, `softCurve`, `linear`, `bezier`; 0–100% |
+| `titles`, `glyphs` | `{}` | Code → name up to 32 characters or an icon from the panel |
+| `userPresets`, `themes` | `{}` | Name → snapshot; presets can include `presetIcon` |
+| `hidden` | `false` | Hide the card in a profile |
+| `scrollLock`, `insertMode`, `keyboardConnected`, `keyboardDisconnected` | `false` | Extra events |
+| `keyboardBattery`, `mouseBattery`, `batteryThreshold` | `false`, `false`, `20` | Warnings, threshold 5–90% |
+| `soundEnabled`, `differentOff`, `volume` | `false`, `false`, `20` | Sound, separate off sound and volume 0–100% |
+| `layoutSound`, `capsSound`, `numSound`, `offSound` | `click`, `key`, `pop`, `click` | `click`, `key`, `pop`, `beep`, `custom`, `silent` |
+| `customSound` | `custom.wav` | WAV filename only |
 | `settingsLanguage` | `ru` | `ru`, `en` — settings panel only |
 | `uiLanguage` | `system` | `system`, `ru`, `en` — OSD and its preview |
 | `combineLayout`, `rowMotion` | `true` | Group layouts with lock notifications, animate rows |
@@ -213,7 +278,7 @@ For a single code with a fixed 700 ms timeout:
 | `lockDuration` | `1200` | Lock display time, 250–10000 ms |
 | `aliases` | `{}` | Original code → 1–5 characters without whitespace or angle brackets |
 | `colors` | `{}` | Original code → `#RRGGBB` |
-| `profiles` | `{}` | Case-insensitive app ID → style or `hide` |
+| `profiles` | `{}` | Case-insensitive app ID → settings, style or `hide` |
 | `screens` | `{}` | Output name → local appearance and placement |
 
 </details>
@@ -229,6 +294,8 @@ omarchy-shell osd.language_nt preview           # show the actual layout
 omarchy-shell osd.language_nt demo              # demonstrate the next code
 omarchy-shell osd.language_nt previewLock caps  # Caps Lock example
 omarchy-shell osd.language_nt previewLock num   # Num Lock example
+omarchy-shell osd.language_nt scrollLock        # read the Scroll Lock LED
+omarchy-shell osd.language_nt insertMode true   # report overwrite mode; false for insert
 omarchy-shell osd.language_nt close             # dismiss settings and OSD
 omarchy-shell osd.language_nt preset balanced   # balanced | original | focus | subtle
 omarchy-shell osd.language_nt exportConfig      # write the export file
@@ -237,7 +304,7 @@ omarchy-shell osd.language_nt refresh           # read devices again
 omarchy-shell osd.language_nt status | jq       # diagnostics
 ```
 
-`selected` is zero-based. `labels` lists codes before aliases. `cacheHits` counts recognized events, `deviceReads` counts device queries, `sequence` counts shows and `error` reports configuration issues. Counters belong to this plugin only. `caps` and `num` are the latest readings from the selected keyboard. `lockKind` identifies the most recent visible lock key, `combined` indicates multiple rows, `rows` lists them oldest first and `previewing` identifies a demo.
+**About → Copy diagnostics** provides a report without application or device names. IPC reports `version`, `theme`, `placement` and `caretAvailable` (whether a caret point is available). `selected` is zero-based. `labels` lists codes before aliases. `cacheHits` counts recognized events, `deviceReads` counts device queries, `sequence` counts shows and `error` reports configuration issues. `caps` and `num` are the latest readings from the selected keyboard. `lockKind` identifies the most recent visible lock key, `combined` indicates multiple rows, `rows` lists them oldest first and `previewing` identifies a demo.
 
 - **Target not found:** check `omarchy plugin list` and enable the plugin. If the status fields still look like the old version after updating, restart the shell.
 - **Preview works but switches are silent:** check layouts, `profiles`, game and fullscreen rules. Try `refresh` after changing keyboards.
@@ -251,7 +318,9 @@ omarchy-shell osd.language_nt status | jq       # diagnostics
 | Other Omarchy Shell versions | Require compatible plugin, `qs.Commons` and `qs.Ui` APIs |
 | Older Waybar-only configurations | Unsupported |
 
-The service runs inside `omarchy-shell`. `xkbcli` supplies names on startup. Known `activelayout` events use a cache. Device changes, ambiguous events and lock-key signals trigger reconciliation via `hyprctl`. Omarchy's `InputMethodState` supplies Fcitx state. No polling loop or extra daemon.
+The service runs inside `omarchy-shell`. `xkbcli` supplies names on startup. Known `activelayout` events use a cache. Device changes, ambiguous events and lock-key signals trigger reconciliation via `hyprctl`. Omarchy's `InputMethodState` supplies Fcitx state.
+
+Optional dependencies: `python` for Scroll Lock and pointer tracking (up to 30 queries per second only while visible), `python-gobject` and `at-spi2-core` for caret and Insert events, PipeWire's `pw-play` for sounds and UPower for battery warnings. The AT-SPI helper listens for events while configured and the session is unlocked.
 
 From the repository root run `node --test`, `omarchy plugin validate .`, `bash tests/render.sh ru` and `bash tests/render.sh en`. Add an output directory as the second render argument to save the frames. Node is only required for tests.
 
