@@ -52,7 +52,9 @@ Item {
   function checkpoint(text) {
     if (!text || values.historyEnabled === false) return
     const old = Config.validate(Config.parse(text))
-    if (old.errors.length || JSON.stringify(old.values) === JSON.stringify(values)) return
+    // Browsing the two modes alone should not evict real edits from the journal.
+    const previous = Object.assign({},old.values,{settingsMode:undefined})
+    if (old.errors.length || JSON.stringify(previous) === JSON.stringify(Object.assign({},values,{settingsMode:undefined}))) return
     journal = [{time:Date.now(),data:old.values}].concat(journal.slice(0,19))
     persist()
   }
@@ -76,9 +78,18 @@ Item {
     const sourceStack = redo ? future : past
     if (!sourceStack.length || invalidFile) return
     const old = values
-    if (!apply(sourceStack[sourceStack.length-1], false, true)) return
+    // Undo edits, not navigation. A mode change also leaves redo intact.
+    const target = Object.assign({},sourceStack[sourceStack.length-1])
+    if (old.settingsMode) target.settingsMode = old.settingsMode
+    else delete target.settingsMode
+    if (!apply(target, false, true)) return
     if (redo) { future = future.slice(0,-1); past = past.concat([old]) }
     else { past = past.slice(0,-1); future = future.concat([old]) }
+  }
+  function chooseMode(mode) {
+    end()
+    if (mode === (values.settingsMode || Config.choices.settingsMode[0])) return true
+    return apply(Object.assign({},values,{settingsMode:mode}),false,true)
   }
 
   function read() {
@@ -144,8 +155,9 @@ Item {
   function importConfig() {
     importer.reload()
     const text = importer.text()
-    if (!text || !apply(Config.parse(text), false)) { problem = problem || "JSON"; return }
+    if (!text || !apply(Config.parse(text), false)) { problem = problem || "JSON"; return false }
     notice = "imported"
+    return true
   }
   readonly property string presetPath: directory + "osd.language_nt.preset.json"
   function exportPreset(name) {

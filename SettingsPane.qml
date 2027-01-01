@@ -9,13 +9,14 @@ import "settings" as SettingsUi
 import "Config.js" as Config
 import "settings/Copy.js" as Copy
 import "settings/Guide.js" as Guide
+import "settings/Navigation.js" as Nav
 
 BorderSurface {
   id: pane
   required property var controller
   readonly property var prefs: controller.preferences
   readonly property var updates: controller.updates
-  property string section: ""
+  property string section: controller.options.settingsMode === "basicMode" ? "quick" : ""
   property string scope: ""
   property string subject: ""
   property string layoutCode: labels[0]
@@ -25,7 +26,16 @@ BorderSurface {
   property var draft: null
   property var base: null
   readonly property var defaults: Config.resolve({})
-  readonly property bool basic: opts.settingsMode === "basicMode"
+  // Search and direct links may temporarily show an advanced page. Only
+  // choosing a mode explicitly changes the preferred view on next open.
+  readonly property bool basic: section === "quick" || (trial && origin?.page === "quick")
+  readonly property int preferredWidth: Style.space(basic ? 632 : 908)
+  readonly property int preferredHeight: Style.space(basic ? 616 : 674)
+  property var lastAdvanced: ({tab:0,page:""})
+  readonly property string currentPage: section || tabs[tab]
+  readonly property string scopePage: scope === "profiles" ? "apps" : scope
+  readonly property var category: Nav.groupFor(scopePage || currentPage)
+  readonly property bool showTabs: !basic && !!category && category.tabs.some(entry => entry[0] === currentPage)
   readonly property bool trial: section === "trial"
   property string trialKey: ""
   property var origin: null
@@ -34,6 +44,19 @@ BorderSurface {
   property bool routing: false
   property bool started: false
   readonly property var tabs: ["appearance","position","motion","indicators","behavior"]
+  function openPage(key) {
+    const index = tabs.indexOf(key)
+    if (index >= 0) go(index,"")
+    else navigate(key)
+  }
+  function switchMode(simple) {
+    if (draft) return
+    const mode = simple ? "basicMode" : "advancedMode"
+    if (!prefs.invalidFile && !prefs.chooseMode(mode)) return
+    if (simple) go(0,"quick")
+    else if (basic) go(lastAdvanced.tab,lastAdvanced.page)
+    else saveRoute()
+  }
   function route() { return {tab,page:section,group:scope,id:subject} }
   function go(index,page,group,id) {
     routing = true
@@ -113,7 +136,7 @@ BorderSurface {
     const keys = finder.index.filter(row => row[1] === section && (section || tab === row[0]))
       .reduce((all,row) => all.concat(row[2].split(" ")),[])
     if (section === "cursor") keys.push("placement","side","pointerGap","caretFallback","smartSide")
-    if (section === "quick") keys.push("style","size","placement","displayDuration","hideOnType","animationsEnabled","soundEnabled","capsLock","numLock")
+    if (section === "quick") keys.push(...Nav.essentials)
     if (!section && tab === 4) keys.push("hideOnType")
     if (section === "tuning") keys.push("progress","motion")
     if (section === "zones") keys.push("zones")
@@ -140,11 +163,11 @@ BorderSurface {
   Component.onCompleted: {
     started = true
     const last = prefs.lastPage
+    if (opts.rememberPage && last && finder.index.some(row => row[1] === last.page) && !["wizard","compare","quick"].includes(last.page))
+      lastAdvanced = last
     if (controller.initialSection) navigate(controller.initialSection)
-    else if (controller.automation && !prefs.introduced && !prefs.diskText) navigate("wizard")
-    else if (opts.rememberPage && last && finder.index.some(row => row[1] === last.page) && !["wizard","compare"].includes(last.page))
-      go(last.tab,last.page)
-    else navigate(basic ? "quick" : "")
+    else if (opts.settingsMode === "basicMode") navigate("quick")
+    else go(lastAdvanced.tab,lastAdvanced.page)
   }
   readonly property var opts: draft ? Object.assign({},resolved,draft) : resolved
   readonly property var resolved: !scope ? controller.options : Config.resolve(prefs.values,
@@ -193,11 +216,12 @@ BorderSurface {
     return strings.t("choice." + value, Copy.get(value,strings.language) || value[0].toUpperCase() + value.slice(1))
   }
   function navigate(next, group, id) {
-    const category = next && finder.index.find(entry => entry[1] === next)
-    if (category && tab !== category[0]) {
+    const entry = next && finder.index.find(row => row[1] === next)
+    if (entry && tab !== entry[0]) {
+      const previousRouting = routing
       routing = true
-      tab = category[0]
-      routing = false
+      tab = entry[0]
+      routing = previousRouting
     }
     if (["compare","wizard"].includes(next)) {
       if (!draft) { base = prefs.values; draft = {} }
@@ -214,7 +238,10 @@ BorderSurface {
         visit = visits.length-1
       }
     }
-    if (started && opts.rememberPage && !scope && !draft && next !== "convert") pageSave.restart()
+    if (started && !basic && !scope && !draft && next !== "convert") {
+      lastAdvanced = {tab,page:next}
+      if (opts.rememberPage) pageSave.restart()
+    }
     if (next === "news") updates.markRead()
     preview.reset(!!next)
     scroll.contentY = 0
@@ -223,14 +250,15 @@ BorderSurface {
   }
   function back() {
     if (trial) endTrial(false)
-    else if (scope) navigate(scope === "profiles" ? "apps" : scope)
-    else navigate(parentPage)
+    else if (scope) navigate(scopePage)
+    else if (parentPage) openPage(parentPage)
+    else navigate("")
   }
-  readonly property string parentPage: ({zones:"avoidance",mini:"cursor",history:"tools",stats:"tools",diagnostics:"tools",
-    recentChanges:"changed",convert:"tools"})[section] || (basic && section !== "quick" ? "quick" : "")
+  readonly property string parentPage: trial ? origin?.page || tabs[origin?.tab] || "" :
+    Nav.parents[section] || (category && category.tabs[0][0] !== currentPage ? category.tabs[0][0] :
+      opts.settingsMode === "basicMode" && !basic ? "quick" : "")
   function saveRoute() {
-    if (started && opts.rememberPage && !scope && !draft && section !== "convert")
-      prefs.savePage({tab,page:section})
+    if (started && opts.rememberPage) prefs.savePage(lastAdvanced)
   }
   Timer { id:pageSave; interval:250; onTriggered:pane.saveRoute() }
   function mapValue(map, key, value) {
@@ -267,10 +295,12 @@ BorderSurface {
   }
   function resetOption(key) {
     if (key === "preset") return
+    if (key === "settingsMode") { switchMode(true); return }
     if (!draft && Config.globals.includes(key)) prefs.update(key,undefined)
     else write({[key]:undefined})
   }
   function set(key, value) {
+    if (key === "settingsMode") { switchMode(value === "basicMode"); return }
     if (key === "preset") write(Config.presetData(opts,value))
     else if (key === "style" && opts.designer) write({style:value,designer:false})
     else if (Config.globals.includes(key) && !draft) prefs.update(key,value)
@@ -279,11 +309,11 @@ BorderSurface {
     if (key === "motion") preview.play("layout")
     if (key === "monitor" && !draft) controller.preview()
     if (key === "rememberPage" && !draft) { if (value) saveRoute(); else prefs.savePage(null) }
-    if (key === "settingsMode" && !draft) go(0,value === "basicMode" ? "quick" : "")
   }
   function choose(anchor, key) { picker.show(anchor, key) }
   function action(key) {
-    if (key === "about" || key === "news") navigate(key)
+    if (key === "settingsLanguage") set(key,opts.settingsLanguage === "ru" ? "en" : "ru")
+    else if (key === "about" || key === "news") navigate(key)
     else if (key === "undo" || key === "redo") prefs.history(key === "redo")
     else if (key === "open") {
       prefs.flush()
@@ -299,7 +329,7 @@ BorderSurface {
   function dismiss() {
     if (picker.visible) picker.close()
     else if (confirmation) dialog.canceled()
-    else if (section && !(basic && section === "quick")) back()
+    else if (trial || scope || parentPage || draft) back()
     else closeRequested()
   }
   function search() { finder.open() }
@@ -309,7 +339,9 @@ BorderSurface {
   }
   readonly property var starred: section === "favorites" ? finder.results("").filter(h => opts.favorites.includes(h.key)) : []
   function locate(key, index, page) {
-    go(index,page)
+    if (key === "settingsMode") { header.focusMode(); return }
+    if (basic && Nav.essentials.includes(key)) go(0,"quick")
+    else go(index,page)
     highlight = key
     flash.restart()
     Qt.callLater(focusResult)
@@ -384,7 +416,7 @@ BorderSurface {
       id: header
       panel: pane
       width: parent.width
-      height: Style.space(pane.shortPanel ? 52 : 64)
+      height: Style.space(pane.shortPanel ? 50 : 60)
     }
     Rectangle { width: parent.width; height: 1; y: header.height; color: pane.hairline }
     SettingsUi.Sidebar {
@@ -393,23 +425,82 @@ BorderSurface {
       panel: pane
       anchors.top: header.bottom
       anchors.bottom: parent.bottom
-      width: Style.space(pane.narrow ? 59 : 202)
+      visible: !pane.basic
+      width: visible ? Style.space(pane.narrow ? 59 : 195) : 0
+    }
+    Item {
+      id: footer
+      z: 2
+      visible: pane.section === "quick"
+      anchors.bottom: parent.bottom
+      width: parent.width
+      height: visible ? Style.space(46) : 0
+      Rectangle {
+        x: pane.pad; width: parent.width-2*x; height: 1
+        color: pane.hairline
+      }
+      SettingsUi.SaveStatus {
+        panel: pane
+        x: pane.pad
+        width: Math.min(implicitWidth,Math.max(0,resetBasic.x-x))
+        anchors.verticalCenter: parent.verticalCenter
+      }
+      SettingsUi.Action {
+        id: resetBasic
+        objectName: "resetBasic"
+        anchors.right: parent.right
+        anchors.rightMargin: pane.pad
+        anchors.verticalCenter: parent.verticalCenter
+        textSize: Style.font.body
+        text: pane.t("resetBasic")
+        icon: "󰦛"
+        enabled: pane.resetKeys.length > 0
+        tip: pane.t("resetBasicPrompt")
+        onClicked: pane.action("sectionReset")
+      }
     }
     Item {
       anchors.top: header.bottom
       anchors.left: sidebar.right
       anchors.right: parent.right
-      anchors.bottom: parent.bottom
+      anchors.bottom: footer.top
       anchors.margins: pane.pad
-      anchors.topMargin: Style.space(pane.shortPanel ? 8 : 16)
+      anchors.topMargin: Style.space(pane.shortPanel ? 6 : 12)
       anchors.bottomMargin: Style.space(9)
       Item {
         id: trail
         width: parent.width
-        visible: !!pane.section
+        visible: pane.section !== "quick"
         height: visible ? Style.space(42) : 0
+        Row {
+          width: parent.width
+          visible: pane.showTabs
+          spacing: Style.space(4)
+          Repeater {
+            id: sections
+            model: pane.showTabs ? pane.category.tabs : []
+            SettingsUi.Action {
+              required property var modelData
+              required property int index
+              objectName: "tab." + modelData[0]
+              width: Math.floor((parent.width - parent.spacing * (sections.count-1)) / Math.max(1,sections.count))
+              height: Style.space(32)
+              text: pane.t(modelData[1] || modelData[0])
+              textSize: Style.font.body
+              tip: pane.t(modelData[0])
+              selected: modelData[0] === pane.currentPage
+              activeFocusOnTab: selected || activeFocus
+              Accessible.role: Accessible.PageTab
+              Accessible.selected: selected
+              onClicked: pane.openPage(modelData[0])
+              Keys.onLeftPressed: sections.itemAt((index+sections.count-1)%sections.count).forceActiveFocus()
+              Keys.onRightPressed: sections.itemAt((index+1)%sections.count).forceActiveFocus()
+            }
+          }
+        }
         SettingsUi.Action {
           id:backButton
+          visible: !pane.showTabs
           width: height
           icon: "󰁍"
           tip: pane.t("back")
@@ -418,7 +509,7 @@ BorderSurface {
         SettingsUi.Action {
           id:ancestor
           x: backButton.width
-          visible: !pane.narrow && !pane.scope && pane.parentPage !== pane.section
+          visible: !pane.showTabs && !pane.narrow && !pane.scope && pane.parentPage !== pane.section
           width: visible ? Math.min(implicitWidth,parent.width*0.39) : 0
           text: pane.t(pane.parentPage || pane.tabs[pane.tab])+"  ›"
           ink:pane.muted
@@ -426,6 +517,7 @@ BorderSurface {
           onClicked:pane.back()
         }
         SettingsUi.Label {
+          visible: !pane.showTabs
           x: ancestor.x + ancestor.width + Style.space(5)
           width: parent.width - x - clear.width
           height: Style.space(36)
@@ -449,7 +541,7 @@ BorderSurface {
         panel: pane
         width: parent.width
         visible: pane.showSample
-        height: visible ? Style.space(pane.shortPanel ? 90 : pane.tab === 3 ? 150 : 116) : 0
+        height: visible ? Style.space(pane.shortPanel ? 90 : pane.basic ? 108 : pane.tab === 3 ? 150 : 116) : 0
       }
       Loader {
         id: monitor
@@ -465,7 +557,8 @@ BorderSurface {
         height: Math.max(1, parent.height - y)
         width: parent.width + Style.space(10)
         contentWidth: width
-        contentHeight: form.height + (pane.resetKeys.length ? Style.space(40) : 0)
+        objectName: "settingsScroll"
+        contentHeight: form.height + (resetSectionButton.visible ? Style.space(40) : 0)
         clip: true
         boundsBehavior: Flickable.StopAtBounds
         Controls.ScrollBar.vertical: Controls.ScrollBar { policy: Controls.ScrollBar.AsNeeded }
@@ -480,9 +573,10 @@ BorderSurface {
           }
         }
         SettingsUi.Action {
+          id: resetSectionButton
           y: form.height
           width: form.width
-          visible: pane.resetKeys.length > 0
+          visible: !pane.basic && pane.resetKeys.length > 0
           icon:"󰦛"
           text:pane.t("sectionReset")
           ink:pane.muted
@@ -499,7 +593,7 @@ BorderSurface {
     id: dialog
     anchors.fill: parent
     opened: !!pane.confirmation
-    message: pane.confirmation === "sectionReset" ? pane.t("sectionPrompt") : pane.t("panel." + pane.confirmation + "Prompt")
+    message: pane.confirmation === "sectionReset" ? pane.t(pane.basic ? "resetBasicPrompt" : "sectionPrompt") : pane.t("panel." + pane.confirmation + "Prompt")
     confirmText: pane.t(pane.confirmation)
     cancelText: pane.t("panel.cancel")
     background: pane.color
@@ -513,9 +607,11 @@ BorderSurface {
     }
     onCanceled: { pane.confirmation = ""; header.focusMenu() }
     onConfirmed: {
-      if (pane.confirmation === "reset") pane.prefs.apply({}, true)
-      else if (pane.confirmation === "sectionReset") pane.resetSection()
-      else pane.prefs.importConfig()
+      if (pane.confirmation === "sectionReset") pane.resetSection()
+      else if (pane.confirmation === "reset" ? pane.prefs.apply({}, true) : pane.prefs.importConfig()) {
+        pane.lastAdvanced = {tab:0,page:""}
+        pane.go(0,pane.opts.settingsMode === "basicMode" ? "quick" : "")
+      }
       canceled()
     }
   }

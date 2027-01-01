@@ -83,8 +83,8 @@ ShellRoot {
   WatchedFile { id: dark; path: Quickshell.env("OMARCHY_PATH") + "/themes/catppuccin/colors.toml" }
   WatchedFile { id: light; path: Quickshell.env("OMARCHY_PATH") + "/themes/catppuccin-latte/colors.toml" }
   FloatingWindow {
-    implicitWidth: 840
-    implicitHeight: 648
+    implicitWidth: 956
+    implicitHeight: 722
     Rectangle {
       id: scene
       readonly property string lightColors: light.text
@@ -93,8 +93,8 @@ ShellRoot {
       Plugin.SettingsPane {
         id: pane
         visible: root.frame < 4 || root.frame === 33 || root.frame > 100
-        width: 792
-        height: 600
+        width: preferredWidth
+        height: preferredHeight
         anchors.centerIn: parent
         controller: root
       }
@@ -223,7 +223,7 @@ ShellRoot {
       if (root.frame <= 102 && strings.language !== Quickshell.env("NT_EXPECTED")) console.error("Bad locale", strings.language)
       if (pane.visible && root.frame <= 102) {
         const english = (Quickshell.env("NT_EXPECTED") === "en") !== (root.frame > 100)
-        if (!root.findText(pane, english ? "Preview" : "Просмотр") ||
+        if (!root.findText(pane, english ? "Advanced" : "Расширенный") ||
             pane.t("uiLanguage") !== (english ? "Indicator language" : "Язык индикатора"))
           console.error("Bad locale: settings", root.frame)
         if ((root.frame === 33 || root.frame === 101) &&
@@ -245,6 +245,14 @@ ShellRoot {
         if (!image.saveToFile(path)) console.error("Could not save frame", path)
         if ([103,104,108,113,134,195].includes(root.frame)) interactions.capture(path)
         ++root.frame
+        if (root.frame === 1) {
+          interactions.check(pane.basic && pane.section === "quick","default simple mode")
+          interactions.check(!interactions.named(pane,"sidebar").visible,"simple mode hides navigation")
+          const scroll = interactions.named(pane,"settingsScroll")
+          interactions.check(scroll.contentHeight <= scroll.height+1,"essentials fit at default size: "+scroll.contentHeight+"/"+scroll.height)
+          interactions.click("advancedMode")
+          interactions.check(!pane.basic && pane.currentPage === "appearance","advanced header switch")
+        }
         if (root.frame >= 103 && interactions.step(root.frame - 103)) {
           console.log("NT_RENDER_OK"); Qt.quit(); return
         }
@@ -254,7 +262,7 @@ ShellRoot {
           button.clicked()
         }
         if (root.frame === 102) pane.tab = 0
-        if (root.frame < 4) pane.tab = root.frame === 3 ? 4 : root.frame
+        if (root.frame > 1 && root.frame < 4) pane.tab = root.frame === 3 ? 4 : root.frame
         if (root.frame === 32) Commons.Color.loadColors(light.text)
         if (root.frame === 33) { Commons.Color.loadColors(dark.text); pane.tab = 3 }
         if (root.frame === 35) { Style.reduceMotion = true; Commons.Color.loadColors(light.text) }

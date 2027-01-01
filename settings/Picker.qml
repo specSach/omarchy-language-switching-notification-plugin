@@ -13,7 +13,7 @@ Controls.Popup {
   readonly property bool styles: option === "style"
   readonly property bool presets: option === "preset"
   readonly property bool actions: option === "more"
-  readonly property var values: actions ? ["import", "export", "open", "undo","redo","news","about","reset"]
+  readonly property var values: actions ? ["settingsLanguage","undo","redo","news","about","import","export","open","reset"]
     : presets ? Object.keys(Config.presets).concat(Object.keys(panel.opts.userPresets))
     : option === "monitor" ? [""].concat(panel.controller.monitors)
     : option === "preferred" ? panel.labels : option === "compareStyle" ? Config.styles
@@ -26,7 +26,7 @@ Controls.Popup {
   dim: false
   padding: Style.space(5)
   width: Math.min(panel.width - panel.pad * 2, Style.space(styles ? 344 : presets ? 374 : 268))
-  height: Math.min(panel.height - panel.pad * 2, cell * Math.min(values.length,styles ? 5 : 7) + 2 * padding)
+  height: Math.min(panel.height - panel.pad * 2, cell * Math.min(values.length,styles ? 5 : actions ? 9 : 7) + 2 * padding)
   function show(item, key) {
     trigger = item
     option = key
@@ -103,7 +103,7 @@ Controls.Popup {
         x: Style.space(12)
         height: parent.height
         visible: popup.actions
-        text: ["󰇚", "󰕒", "󰘦","󰕌","󰑎","󰎟","󰋽", "󰦛"][entry.index] || ""
+        text: ["󰗊","󰕌","󰑎","󰎟","󰋽","󰇚","󰕒","󰘦","󰦛"][entry.index] || ""
         font.pixelSize: Style.space(17)
         color: entry.ink
       }
@@ -113,7 +113,9 @@ Controls.Popup {
         width: parent.width - x - Style.space(popup.styles ? 174 : 36)
         anchors.verticalCenter: parent.verticalCenter
         anchors.verticalCenterOffset: popup.presets ? -Style.space(10) : 0
-        text: popup.panel.label(popup.option, entry.modelData)
+        text: popup.actions && entry.modelData === "settingsLanguage"
+          ? (popup.panel.opts.settingsLanguage === "ru" ? "English" : "Русский")
+          : popup.panel.label(popup.option, entry.modelData)
         color: entry.ink
         font.bold: entry.chosen
       }

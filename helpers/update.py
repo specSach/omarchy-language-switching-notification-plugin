@@ -79,7 +79,7 @@ def validate(path, target):
     run("omarchy", "plugin", "validate", str(path))
 
 
-PREVIOUS = {"3.1.0": ("3.0.0", "f17e77ea29e7cc5a46de02db078035152404b301")}
+PREVIOUS = {"3.2.0": ("3.1.0", "dbcbcba78c2d393b6f3a0b739fe412903d8b9070")}
 
 
 def reenable():

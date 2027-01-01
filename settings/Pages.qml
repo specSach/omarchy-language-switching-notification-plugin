@@ -55,25 +55,27 @@ Loader {
   Component {
     id:quickPage
     Column {
-      Pick { option:"settingsMode" }
+      Heading { title:"design"; first:true }
       Pick { option:"style" }
       Range { option:"size"; unit:"%" }
       Pick { option:"placement" }
+      Heading { title:"groupInput" }
       Range { option:"displayDuration"; step:50 }
       Check { option:"hideOnType" }
-      Advice {}
       Check { option:"animationsEnabled" }
       Check { option:"soundEnabled" }
-      Check { option:"capsLock" }
-      Check { option:"numLock" }
-      Link { page:"bar" }
-      Link { page:"interfacePage" }
+      Heading { title:"indicators" }
+      Flow {
+        width: parent.width
+        readonly property real cell: width < Style.space(405) || pages.opts.helpLevel === "fullHelp" ? width : Math.floor(width/2)
+        Check { option:"capsLock"; width:parent.cell }
+        Check { option:"numLock"; width:parent.cell }
+      }
     }
   }
   Component {
     id:interfacePage
     Column {
-      Pick { option:"settingsMode" }
       Pick { option:"helpLevel" }
       Pick { option:"density" }
       Pick { option:"rightClick" }
@@ -159,7 +161,7 @@ Loader {
     required property string title
     property bool first: false
     width: parent.width
-    height: Style.space(first ? 31 : 39)
+    height: Style.space(pages.panel.basic ? (first ? 26 : 32) : first ? 31 : 39)
     Rectangle {
       visible: !parent.first
       x: Style.space(9); y: Style.space(6)
@@ -170,11 +172,11 @@ Loader {
       x: Style.space(9)
       anchors.bottom: parent.bottom
       anchors.bottomMargin: Style.space(5)
-      text: pages.panel.t("panel." + parent.title).toUpperCase()
-      color: pages.panel.muted
+      text: pages.panel.basic ? pages.panel.t(parent.title) : pages.panel.t("panel." + parent.title).toUpperCase()
+      color: pages.panel.accent
       font.bold: true
-      font.letterSpacing: Style.space(1)
-      font.pixelSize: Style.font.bodySmall
+      font.letterSpacing: pages.panel.basic ? 0 : Style.space(1)
+      font.pixelSize: pages.panel.basic ? Style.font.body : Style.font.bodySmall
     }
   }
   component ControlRow: Action {
@@ -221,6 +223,15 @@ Loader {
     Accessible.role: Accessible.ComboBox
     Accessible.description: valueText.text+" "+(explanation || pages.panel.describe(option))
     onClicked: if (blocked) pages.panel.openKey(requiresKey); else pages.panel.choose(choice, option)
+    Rectangle {
+      anchors.right: parent.right
+      anchors.rightMargin: Style.space(choice.playable ? 40 : 4)
+      anchors.verticalCenter: parent.verticalCenter
+      width: choice.reserved - anchors.rightMargin - Style.space(6)
+      height: Math.min(pages.panel.rowHeight-Style.space(5),Style.space(32))
+      radius: Math.min(Style.cornerRadius,Style.space(6))
+      color: Util.alpha(pages.panel.ink, choice.blocked ? 0.025 : 0.055)
+    }
     Label {
       id: valueText
       anchors.right: arrow.left
@@ -228,9 +239,9 @@ Loader {
       opacity: choice.blocked ? 0.5 : 1
       height: parent.height
       width: choice.reserved - Style.space(choice.playable ? 80 : 40)
-      horizontalAlignment: Text.AlignRight
+      horizontalAlignment: Text.AlignHCenter
       text: pages.panel.label(choice.option, choice.value)
-      color: pages.panel.accent
+      color: pages.panel.ink
     }
     Label {
       id: arrow
@@ -378,9 +389,7 @@ Loader {
       Check { option: "showAllLayouts"; visible: parent.multiple && pages.opts.motion !== "roll" }
       Flow {
         width: parent.width
-        Link { width: parent.width < Style.space(430) ? parent.width : parent.width*0.46; page:"palette"; icon:"󰏘" }
-        Link { width: parent.width < Style.space(430) ? parent.width : parent.width*0.54; page:"layouts"; icon:"󰌌" }
-        Link { width: parent.width/2; page:"designer"; icon:"󰏘" }
+        Link { width: parent.width/2; page:"layouts"; icon:"󰌌" }
         Link { width: parent.width/2; page:"compare"; icon:"󰍉" }
       }
       Link { page:"languages" }
@@ -404,11 +413,6 @@ Loader {
       Heading { title: "margins"; visible: pages.opts.placement !== "free" && pages.opts.position !== "center" }
       Range { option: "marginX"; unit: "px"; visible: pages.opts.placement !== "free" && /left$|right$/.test(pages.opts.position) }
       Range { option: "marginY"; unit: "px"; visible: pages.opts.placement !== "free" && /^top|^bottom/.test(pages.opts.position) }
-      Flow {
-        width: parent.width
-        Link { width: parent.width < Style.space(430) ? parent.width : parent.width/2; page:"avoidance"; icon:"󰘖" }
-        Link { width: parent.width < Style.space(430) ? parent.width : parent.width/2; page:"screens"; icon:"󰍹" }
-      }
     }
   }
   Component {
@@ -433,7 +437,6 @@ Loader {
         Check { option: "fadeNames" }
         Check { option: "progress" }
       }
-      Link { page:"tuning"; icon:"󱖏" }
     }
   }
   Component {
@@ -449,7 +452,6 @@ Loader {
       Check { option: "layoutLocks" }
       Check { option:"persistentCaps" }
       Link { page:"mini" }
-      Link { page:"devices"; icon:"󰌌" }
       Link { page:"sounds"; icon:"󰕾" }
     }
   }
@@ -460,9 +462,7 @@ Loader {
       Check { option: "smart"; hint: pages.panel.t("panel.smartHint") }
       Pick { option: "fullscreen" }
       Pick { option: "games" }
-      Link { page:"apps"; icon:"󰀻" }
       Link { page:"themes"; icon:"󰏘" }
-      Link { page:"workspaces" }
       Pick { option:"memory" }
       Check { option:"hideOnType" }
       Link { page:"cursor" }

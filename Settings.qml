@@ -26,8 +26,10 @@ Item {
       Local.SettingsPane {
         id: pane
         anchors.centerIn: parent
-        width: Math.min(parent.width - Style.space(24), Style.space(792))
-        height: Math.min(parent.height - Style.space(36), Style.space(600))
+        width: Math.min(parent.width - Style.space(24), preferredWidth)
+        height: Math.min(parent.height - Style.space(36), preferredHeight)
+        Behavior on width { NumberAnimation { duration: Style.duration(180); easing.type: Easing.OutCubic } }
+        Behavior on height { NumberAnimation { duration: Style.duration(180); easing.type: Easing.OutCubic } }
         controller: root.controller
         focus: true
         onCloseRequested: { pane.saveRoute(); fadeOut.start() }

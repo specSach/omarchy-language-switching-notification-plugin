@@ -2,12 +2,27 @@ import QtQuick
 import QtTest
 import qs.Commons
 import qs.Commons as Commons
+import "Plugin" as Plugin
 
 // Inject events only into the isolated offscreen window, using a temporary store.
 Item {
   id: root
   required property var panel
   property var snapshot
+  Component {
+    id: anotherPanel
+    Plugin.SettingsPane {
+      controller: root.panel.controller
+      width: preferredWidth
+      height: preferredHeight
+      visible: false
+    }
+  }
+  function reopen(expected) {
+    const pane = anotherPanel.createObject(root)
+    check(pane.currentPage === expected,"reopen: "+expected)
+    pane.destroy()
+  }
   TestEvent { id: events }
   TestResult { id: result }
   // QtTest crops a window grab in device pixels. Include the popup overlay
@@ -115,8 +130,8 @@ Item {
     case 11:
       key(Qt.Key_Escape)
       check(!panel.prefs.saving && !panel.prefs.problem, "save")
-      panel.width = 792
-      panel.height = 600
+      panel.width = Qt.binding(() => panel.preferredWidth)
+      panel.height = Qt.binding(() => panel.preferredHeight)
       key(Qt.Key_3, Qt.ControlModifier)
       break
     case 12:
@@ -283,10 +298,10 @@ Item {
       break
     case 44:
       check(!panel.updates.unread,"unread marker")
-      click("release.3.0.0")
+      click("release.3.1.0")
       break
     case 46:
-      check(named(panel,"release.3.0.0").Accessible.expanded,"release accordion")
+      check(named(panel,"release.3.1.0").Accessible.expanded,"release accordion")
       panel.navigate("about")
       break
     case 47:
@@ -486,8 +501,8 @@ Item {
       panel.go(1,"cursor")
       break
     case 99:
-      panel.width = 792
-      panel.height = 600
+      panel.width = Qt.binding(() => panel.preferredWidth)
+      panel.height = Qt.binding(() => panel.preferredHeight)
       panel.prefs.apply(snapshot,true)
       panel.go(0,"")
       break
@@ -522,6 +537,65 @@ Item {
       break
     }
     case 107:
+      click("nav.cursor")
+      check(panel.section === "cursor","cursor navigation")
+      break
+    case 108:
+      click("tab.mini")
+      panel.set("rememberPage",true)
+      panel.mapValue("profiles","foot",{hideOnType:false,style:"hud"})
+      panel.set("typingEffect","quickFade")
+      panel.set("size",115)
+      click("basicMode")
+      panel.saveRoute()
+      check(panel.basic && panel.prefs.lastPage.page === "mini","save advanced tab separately")
+      break
+    case 109:
+      check(panel.opts.size === 115 && panel.opts.settingsMode === "basicMode","simple keeps values")
+      reopen("quick")
+      key(Qt.Key_Z,Qt.ControlModifier)
+      check(panel.opts.size === 100 && panel.basic,"mode is not an edit")
+      click("advancedMode")
+      check(panel.section === "mini" && panel.opts.settingsMode === "advancedMode","restore advanced page")
+      reopen("mini")
+      key(Qt.Key_Z,Qt.ControlModifier|Qt.ShiftModifier)
+      check(panel.opts.size === 115 && !panel.basic,"redo survives mode switch")
+      click("basicMode")
+      break
+    case 110:
+      click("resetBasic")
+      key(Qt.Key_Right)
+      key(Qt.Key_Return)
+      check(panel.opts.size === 100 && panel.opts.typingEffect === "quickFade" &&
+        panel.prefs.values.profiles.foot.style === "hud","isolated essentials reset")
+      click("searchButton")
+      break
+    case 111:
+      for (const c of "VOLUME") key(c.charCodeAt(0))
+      key(Qt.Key_Return)
+      break
+    case 112:
+      check(panel.section === "sounds" && named(panel,"nav.motion").selected &&
+        panel.opts.settingsMode === "basicMode","search opens temporary advanced category")
+      reopen("quick")
+      click("basicMode")
+      panel.width = 400
+      panel.height = 435
+      break
+    case 113:
+      named(panel,"basicMode").forceActiveFocus()
+      key(Qt.Key_Right)
+      check(!panel.basic && panel.section === "sounds","keyboard mode switch")
+      break
+    case 114:
+      key(Qt.Key_Left)
+      check(panel.basic && panel.opts.settingsMode === "basicMode","keyboard simple mode")
+      panel.width = Qt.binding(() => panel.preferredWidth)
+      panel.height = Qt.binding(() => panel.preferredHeight)
+      panel.prefs.apply(snapshot,true)
+      panel.go(0,"")
+      break
+    case 117:
       return true
     }
     return false

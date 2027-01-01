@@ -1,6 +1,12 @@
 // Offline release notes: [category, Russian, English]. Dates are UTC.
 const repo = "https://github.com/specSach/omarchy-language-switching-notification-plugin"
 const releases = [
+  {version:"3.2.0",date:"2027-01-01",notes:[
+    ["added","Основной и расширенный режимы переключаются в шапке окна, как в Workspaces.","Switch between Simple and Advanced in the header, just like Workspaces."],
+    ["added","В основном режиме доступны девять настроек, живой пример и отдельный сброс.","Simple has nine everyday controls, a live preview and a dedicated reset."],
+    ["improved","В расширенном режиме восемь разделов с вкладками. Ctrl+F ищет параметры в обоих режимах.","Advanced has eight tabbed categories. Ctrl+F finds settings in both modes."],
+    ["improved","Переключение режима сохраняет профили и не занимает шаг в истории отмены.","Switching modes preserves profiles and does not consume an undo step."]
+  ]},
   {version:"3.1.0",date:"2027-01-01",notes:[
     ["added","Курсор и ввод: мгновенное скрытие, затухание или метка. Проверь результат в тестовом поле.","Cursor and typing: hide instantly, fade or shrink to a tag. Try it in the sample field."],
     ["added","Быстрые настройки, справка F1, поиск по смыслу и список изменённых значений.","Quick setup, F1 help, search by intent and a list of changes."],

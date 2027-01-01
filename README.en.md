@@ -8,7 +8,7 @@ I switch between English and Russian throughout the day. I wanted to see the res
 
 The animation compares all 19 styles. Switching again updates the card in place, without stealing focus or adding entries to notification history.
 
-**New in 3.1:** [typing behavior, sample field, help and quick setup](#v31). [Bar widget, layout memory, designer and gallery](#v3).
+**New in 3.2:** [Simple and Advanced settings](#v32). [Cursor and typing](#v31) · [Bar widget, layout memory, designer and gallery](#v3).
 
 <a id="install"></a>
 ## Install
@@ -39,10 +39,23 @@ omarchy plugin list
 omarchy plugin remove osd.language_nt
 ```
 
+<a id="v32"></a>
+## Two settings modes · 3.2
+
+Right-click the layout widget and choose **Simple** or **Advanced** in the header. You can also focus the switch with `Tab` and use `←` / `→`. Your choice is remembered independently of profiles. Switching modes does not change the indicator or consume an undo step.
+
+**Simple** opens by default. Below the preview are nine controls: style, size, placement, display duration, hide on typing, animations, sound, Caps Lock and Num Lock. **Reset essentials** affects only those settings. Press `Ctrl+Z` to undo it.
+
+<img src="docs/simple-en.png" width="632" alt="Simple mode with nine settings and a live preview">
+
+**Advanced** has eight tabbed categories: Design, Position, Cursor & typing, Effects, Indicators, Automation, Profiles and System. Switching back from Simple restores the last advanced tab. Enable **System → Interface → Remember last page** to restore it after closing the panel too.
+
+`Ctrl+F` searches both modes. A result outside Simple opens the relevant advanced tab without changing your preference for the next launch. The JSON key is `settingsMode`: `basicMode` or `advancedMode`. Explicit preferences from 3.1 are respected.
+
 <a id="v31"></a>
 ## Cursor and typing · 3.1
 
-Right-click the layout widget and open **Cursor & typing**. Turn on **Hide when typing starts**. It is off by default. If you enabled it in 3.0, the layout now disappears immediately on the first detected caret movement. Caps and Num keep their own timers.
+Enable **Hide when typing starts** in Simple mode. Open **Advanced → Cursor & typing** for more options. Hiding is off by default. If you enabled it in 3.0, the layout now disappears immediately on the first detected caret movement. Caps and Num keep their own timers.
 
 <img src="docs/cursor-en.png" width="740" alt="Typing preview with caret movement and text edit options">
 
@@ -68,7 +81,7 @@ Use `typingEffect: "collapseTag"` to shrink. Individual options can be set witho
 
 ### Getting around Settings
 
-Use **Quick setup** for common controls. **Interface** sets the panel mode, row density, right-click action, page memory and hints. Advanced mode has collapsible groups. Search still reaches every section in Basic mode.
+Use **System → Interface** for row density, right-click actions, page memory and hints.
 
 <img src="docs/help-en.png" width="740" alt="Contextual help with current and default values, trial mode and favorites">
 
@@ -103,9 +116,9 @@ Left-click for the next layout, right-click for Settings, scroll either way. Con
 
 Enable **Sounds** for per-layout effects. Persistent Caps Lock requires [lock events](#integration). Use **Streaming and presentation** manually for OBS or automatically for Omarchy recordings. Other monitor hides the OSD on a single screen. System DND can mute, hide, use Micro, keep only layout notifications or leave behavior unchanged.
 
-**Position.** Window uses the active window bounds. Context aware tries the text caret, pointer and grid in order, preferring the grid in fullscreen. Automatic side selection considers available space. **Indicators → Caret tag** adds a tag, dot, line or capsule only when [caret geometry](#caret) is available. If absent, the main OSD follows its fallback. Hide on typing uses caret movement, including arrow keys. To trigger the tag while typing, turn off hiding and enable AT-SPI movement events.
+**Position.** Window uses the active window bounds. Context aware tries the text caret, pointer and grid in order, preferring the grid in fullscreen. Automatic side selection considers available space. **Cursor & typing → Tag** adds a tag, dot, line or capsule only when [caret geometry](#caret) is available. If absent, the main OSD follows its fallback. To trigger the tag while typing, turn off hiding and enable AT-SPI movement events.
 
-**Appearance.** Reorder designer elements by dragging or using the arrow keys. Compare shows two variants and saves only on Apply. The motion editor offers six character effects and five countdown styles. Star a setting in `Ctrl+F` to pin it. First launch without a settings file offers a skippable wizard.
+**Appearance.** Reorder designer elements by dragging or using the arrow keys. Compare shows two variants and saves only on Apply. The motion editor offers six character effects and five countdown styles. Star a setting in `Ctrl+F` to pin it. Find the setup wizard under **System → Tools**.
 
 **Gallery.** Six designs ship offline. Fetch from GitHub requests [gallery.json](gallery.json) from `raw.githubusercontent.com` on demand. Preview a preset, save it or confirm replacing an existing entry. Copy code shares the current design as an `NT3.` code. Paste code previews it locally. Only validated JSON designs are accepted. Profiles, statistics and global preferences are excluded.
 
@@ -115,7 +128,7 @@ Enable **Sounds** for per-layout effects. Persistent Caps Lock requires [lock ev
 
 **Tools.** Under `~/.local/state/omarchy/osd.language_nt.*.json`, `history` keeps up to 20 saves, `memory` stores app preferences and optional `statistics` tracks switches and unlocked layout time, including idle time, for the last 31 days. History and statistics can be disabled or cleared. Click a history entry to restore it, `Ctrl+Z` to undo.
 
-Use **Diagnostics** to check dependencies or rebuild the Wayland module. Rollback from 3.1 to `v3.0.0` checks a clean `main`, the current tag, a pinned previous commit and JSON compatibility with Node.js. Settings specific to 3.1 stop the rollback before any changes. Successful rollback backs up `.before-rollback.json` and re-enables the plugin. Restart the shell after changing versions.
+Use **Diagnostics** to check dependencies or rebuild the Wayland module. Rollback from 3.2 to `v3.1.0` checks a clean `main`, the current tag, a pinned previous commit and JSON compatibility with Node.js. Successful rollback backs up `.before-rollback.json` and re-enables the plugin. Restart the shell after changing versions.
 
 <a id="settings"></a>
 ## Settings
@@ -128,7 +141,7 @@ With the optional [menu entry](#integration), use **Setup → Keyboard → Langu
 
 <img src="docs/settings-en.png" width="810" alt="Settings with sidebar navigation, a pinned preview and appearance controls">
 
-**RU / EN** next to **Preview** (Просмотр) changes only the settings panel. Select **EN** on any tab to switch the panel from the default Russian to English. The choice is saved automatically. Use `Tab` to focus the switch and `←` / `→` to change the language. The OSD and its preview keep their own language.
+Choose **⋯ → English** to switch from the default Russian. Wide windows also show **RU / EN** next to **Preview**. The choice is saved automatically. The OSD and its preview keep their own language.
 
 Choose **Layout**, **Caps** or **Num** below the sample. Click again to cycle through layouts or toggle a simulated lock. Click Layout followed by Caps to see a combined notification. **Preview** also displays a demo on the selected screen. These actions never change your actual input or lock keys.
 
@@ -149,7 +162,7 @@ The preview stays in view as you scroll. Changes save automatically. Click the s
 <a id="updates"></a>
 ### What's new and updates
 
-Select **What's new** at the bottom of the sidebar. Click a version to expand its notes. The history works offline. Opening it clears the **NEW** badge.
+Select **⋯ → What's new**. Click a version to expand its notes. The history works offline.
 
 <img src="docs/news-en.png" width="810" alt="Light theme release history with new features, improvements and fixes">
 
@@ -218,7 +231,7 @@ The bridge is stored under `~/.local/share/omarchy/osd.language_nt/` and loads w
 
 Keep IME enabled in `foot`. Fully quit Telegram Desktop, including the tray icon, and launch `env QT_IM_MODULE=wayland telegram-desktop`. The tested input field in Telegram 7.5.4 did not report Wayland coordinates with `QT_IM_MODULE=fcitx`. Support depends on the active field and client protocol implementation.
 
-**Smart placement → Exclusion zones** lets you draw up to eight rectangles. Click a list entry to remove it. The card moves to the nearest free position, or stays at the requested on-screen location if nothing fits. Notification stacks and the system OSD use estimated bounds.
+**Position → Avoidance → Exclusion zones** lets you draw up to eight rectangles. Click a list entry to remove it. The card moves to the nearest free position, or stays at the requested on-screen location if nothing fits. Notification stacks and the system OSD use estimated bounds.
 
 With **Only one monitor** enabled, Auto follows the focused screen at the time of the event. Choose a specific connector to pin the card. Disconnecting it falls back to the focused output. Disable the toggle to show on every monitor.
 
@@ -241,7 +254,7 @@ The **Motion** tab has separate controls for combining layouts with locks, anima
 
 ### Behavior
 
-In **Applications**, pick a running app or type its ID. For a display, use **Position → Monitor profiles**. Override individual settings such as style, placement, timing or visibility. Later values win: global settings → current theme → monitor → application. Each monitor has its own row timers.
+In **Automation → Applications**, pick a running app or type its ID. For a display, use **Position → Monitors**. Override individual settings such as style, placement, timing or visibility. Later values win: global settings → current theme → monitor → workspace → application → layout. Each monitor has its own row timers.
 
 **My presets** captures appearance, motion, placement and core indicator settings. Enter a name, choose an icon and save. Apply, rename, duplicate, export or delete from the list. Single-preset export replaces `~/.config/omarchy/osd.language_nt.preset.json`; import adds one uniquely named preset. **Theme presets** links a copy to the current theme. Appearance edits then stay with that theme. Remove the link to restore global values.
 

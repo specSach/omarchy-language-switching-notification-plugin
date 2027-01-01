@@ -23,7 +23,7 @@ const hints = {
   miniHide:["Убирает метку при вводе независимо от таймера основной карточки.","Hide the tag on input independently of the card timer."],
   miniStyle:["Выбери форму метки. Точка и линия не содержат букв.","Choose the tag shape. Dot and line omit the letters."],
   miniGap:["Отступ маленькой метки от строки текста.","Space between the small tag and the text line."],
-  settingsMode:["Основной режим оставляет быстрые настройки и поиск. В расширенном доступны все разделы.","Basic keeps quick settings and search. Advanced shows all sections."],
+  settingsMode:["Выбери режим вверху окна. Основной показывает девять частых настроек. Расширенный открывает все разделы. Поиск работает в обоих режимах.","Choose a mode at the top. Simple shows nine essentials. Advanced opens all sections. Search works in both modes."],
   helpLevel:["F1 и кнопка информации работают при любом уровне подсказок.","F1 and the info button work at every hint level."],
   density:["Меняет высоту строк в настройках, не размер уведомления.","Changes the height of settings rows without resizing the notification."],
   rightClick:["Выбери быстрый сброс или меню с избранным, сбросом и копированием ключа JSON.","Choose quick reset or a menu with favorites, reset and the JSON key."],
@@ -132,6 +132,9 @@ function hint(key,lang) {
 }
 
 const terms = {
+  settingsMode:"основной простой минимальный расширенный advanced simple basic minimal",
+  motion:"эффекты анимации effects animations",behavior:"автоматизация automation",
+  interfacePage:"система system",
   hideOnType:"мешает печатать мешает писать убрать при вводе скрыть при печати hide when typing",
   placement:"возле текста у курсора свободный мышь pointer caret grid сетка",
   displayDuration:"слишком долго длительность таймер время timeout too long",

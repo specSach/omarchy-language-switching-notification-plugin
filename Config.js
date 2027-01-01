@@ -16,7 +16,7 @@ const effects = ["auto", "slide", "zoom", "fade"]
 const choices = { style: styles, position: positions, material: materials, motion: ["liquid", "slide", "roll", "fade"],
   typingEffect:["instant","quickFade","collapseTag"], typingTrigger:["movement","edits"],
   helpLevel:["standardHelp","minimalHelp","fullHelp"], density:["regular","compact","comfortable"],
-  settingsMode:["advancedMode","basicMode"], rightClick:["resetValue","contextMenu"],
+  settingsMode:["basicMode","advancedMode"], rightClick:["resetValue","contextMenu"],
   placement: ["grid","free","pointer","caret","adaptive","window"], side: ["auto","below","above","right","left"],
   memory:["disabled","application","window"], preference:["ignore","warn","force","exclude"],
   barStyle:["symbol","standard","dot","capsule","allCodes","withLocks","fullName"],

@@ -6,8 +6,11 @@ Item {
   id: header
   required property var panel
   function focusMenu() { more.forceActiveFocus() }
+  function focusMode() { (panel.basic ? simple : advanced).forceActiveFocus() }
+  readonly property bool compact: width < Style.space(570)
   Label {
     id: logo
+    visible: actions.x > x + Style.space(40)
     x: header.panel.pad
     height: parent.height
     text: "󰌌"
@@ -18,23 +21,37 @@ Item {
     anchors.left: logo.right
     anchors.leftMargin: Style.space(12)
     anchors.right: actions.left
+    anchors.rightMargin: Style.space(8)
+    visible: width > Style.space(65)
     height: parent.height
     font.pixelSize: Style.font.heading
     font.bold: true
-    text: width < Style.space(174) ? "OSD_nt" : "Language OSD_nt"
+    text: width < Style.space(150) ? "OSD_nt" : "Language OSD_nt"
   }
   Row {
     id: actions
     anchors.right: parent.right
     anchors.rightMargin: Style.space(12)
     anchors.verticalCenter: parent.verticalCenter
-    spacing: Style.space(7)
+    spacing: Style.space(header.compact ? 2 : 5)
+    Rectangle {
+      width: modes.width + Style.space(4)
+      height: Style.space(36)
+      radius: Math.min(Style.cornerRadius,Style.space(9))
+      color: Util.alpha(header.panel.ink,0.06)
+      Row {
+        id: modes
+        anchors.centerIn: parent
+        ModeButton { id: simple; simpleMode: true }
+        ModeButton { id: advanced; simpleMode: false }
+      }
+    }
     Repeater {
       model: ["undo","redo"]
       Action {
         required property int index
         required property string modelData
-        visible: header.width > Style.space(645)
+        visible: header.width > Style.space(index ? 755 : 595)
         enabled: !header.panel.draft && !!(index ? header.panel.prefs.future : header.panel.prefs.past).length
         icon: index ? "󰑎" : "󰕌"
         tip: header.panel.t(modelData) + (index ? "  Ctrl+Shift+Z" : "  Ctrl+Z")
@@ -44,6 +61,7 @@ Item {
     }
     Rectangle {
       id: languages
+      visible: header.width >= Style.space(725)
       property string option:"settingsLanguage"
       readonly property int current: Config.choices.settingsLanguage.indexOf(header.panel.opts.settingsLanguage)
       readonly property int cell: Style.space(38)
@@ -93,10 +111,18 @@ Item {
     }
     Action {
       icon: "󰛐"
-      text: header.width < Style.space(530) ? "" : header.panel.t("preview")
+      visible: header.width >= Style.space(460)
+      text: header.width < Style.space(880) ? "" : header.panel.t("preview")
       tip: header.panel.t("preview") + "  Ctrl+P"
-      selected: true
       onClicked: header.panel.demo()
+    }
+    Action {
+      objectName: "searchButton"
+      visible: header.width > Style.space(375)
+      width: height
+      icon: "󰍉"
+      tip: header.panel.t("search") + "  Ctrl+F"
+      onClicked: header.panel.search()
     }
     Action {
       id: more
@@ -105,6 +131,13 @@ Item {
       icon: "󰇘"
       tip: header.panel.t("panel.more")
       onClicked: header.panel.choose(more, "more")
+      Rectangle {
+        anchors.right: parent.right; anchors.top: parent.top
+        anchors.margins: Style.space(3)
+        width: Style.space(6); height: width; radius: width/2
+        color: header.panel.accent
+        visible: header.panel.updates.unread || header.panel.updates.available
+      }
     }
     Action {
       width: height
@@ -112,5 +145,25 @@ Item {
       tip: header.panel.t("panel.close") + "  Esc"
       onClicked: header.panel.closeRequested()
     }
+  }
+  component ModeButton: Action {
+    required property bool simpleMode
+    readonly property string option: "settingsMode"
+    objectName: simpleMode ? "basicMode" : "advancedMode"
+    height: Style.space(32)
+    width: Math.min(implicitWidth,Math.max(Style.space(70),(header.width-Style.space(105))/2))
+    radius: Math.min(Style.cornerRadius,Style.space(7))
+    text: header.panel.t(objectName)
+    textSize: header.compact ? Style.font.bodySmall : Style.font.body
+    selected: simpleMode === header.panel.basic
+    enabled: !header.panel.draft
+    activeFocusOnTab: selected || activeFocus
+    tip: header.panel.t(simpleMode ? "basicHint" : "advancedHint")
+    Accessible.role: Accessible.RadioButton
+    Accessible.checked: selected
+    Accessible.description: tip
+    onClicked: header.panel.switchMode(simpleMode)
+    Keys.onLeftPressed: { header.panel.switchMode(true); header.focusMode() }
+    Keys.onRightPressed: { header.panel.switchMode(false); header.focusMode() }
   }
 }
