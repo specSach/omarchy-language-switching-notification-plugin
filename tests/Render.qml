@@ -3,7 +3,9 @@ import Quickshell
 import qs.Commons
 import qs.Commons as Commons
 import "Plugin" as Plugin
+import "Plugin/settings" as Editor
 import "Plugin/Config.js" as Config
+import "Plugin/Timeline.js" as Timeline
 
 // Offscreen fixture: no global IPC, no keyboard listeners, no desktop changes.
 ShellRoot {
@@ -12,9 +14,11 @@ ShellRoot {
   property string out: Quickshell.env("NT_OUTPUT")
   property var preferences: store
   property var translations: strings
-  property var options: Config.resolve(store.values, "")
+  property var options: Config.resolve(store.values, "", "", theme)
   property var codes: ["EN","RU"]
   property var monitors: ["eDP-1"]
+  property var applications: ["foot","firefox"]
+  property string theme: "catppuccin"
   property bool settingsOpen: true
   property bool ready: false
   function demo() {}
@@ -54,22 +58,30 @@ ShellRoot {
         controller: root
       }
       Interactions { id: interactions; panel: pane }
+      Loader {
+        anchors.fill: parent
+        focus: active
+        active: pane.placing
+        sourceComponent: Editor.DragSurface { panel: pane; desktopMode: true; focus:true }
+      }
       Rectangle {
         id: gallery
         visible: !pane.visible && root.frame < 33
         anchors.centerIn: parent
-        width: 600
-        height: 440
+        width: 840
+        height: 552
         color: scene.color
-        Column {
+        Grid {
           anchors.centerIn: parent
-          spacing: 10
+          rows: 6
+          columns: 2
+          flow: Grid.TopToBottom
           Repeater {
             model: Config.styles
             Item {
               required property string modelData
-              width: 540
-              height: 70
+              width: 420
+              height: 88
               Text {
                 anchors.verticalCenter: parent.verticalCenter
                 x: 24
@@ -82,14 +94,14 @@ ShellRoot {
               Plugin.LayoutIndicator {
                 id: card
                 anchors.centerIn: parent
-                anchors.horizontalCenterOffset: 68
+                anchors.horizontalCenterOffset: 52
                 options: root.options
                 mode: parent.modelData
                 labels: root.codes
                 selection: root.frame >= 10 && root.frame < 21 ? 1 : 0
                 translations: strings
                 expanded: root.frame >= 6 && root.frame < 25
-                onImplicitWidthChanged: if (root.ready && (implicitWidth > 385 || implicitWidth < 1)) console.error("Bad width", mode)
+                onImplicitWidthChanged: if (root.ready && (implicitWidth > 310 || implicitWidth < 1)) console.error("Bad width", mode)
               }
             }
           }
@@ -161,7 +173,7 @@ ShellRoot {
     id: tick
     // Let the theme and the lock row tints both settle after switching back
     // from the light gallery before capturing the reference preview.
-    interval: root.frame === 33 ? 620
+    interval: root.frame >= 120 ? 140 : root.frame === 33 ? 620
       : root.frame < 5 || (root.frame >= 32 && root.frame <= 36) || root.frame > 100 ? 320 : 24
     onTriggered: {
       const target = pane.visible ? scene : locks.visible ? locks : motion.visible ? motion : gallery
@@ -188,7 +200,7 @@ ShellRoot {
       target.grabToImage(image => {
         const path = root.out + "/" + String(root.frame).padStart(2, "0") + ".png"
         if (!image.saveToFile(path)) console.error("Could not save frame", path)
-        if ([103,104,108,113].includes(root.frame)) interactions.capture(path)
+        if ([103,104,108,113,134].includes(root.frame)) interactions.capture(path)
         ++root.frame
         if (root.frame >= 103 && interactions.step(root.frame - 103)) {
           console.log("NT_RENDER_OK"); Qt.quit(); return

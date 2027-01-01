@@ -16,6 +16,7 @@ Item {
   objectName: option
   width: parent.width
   height: panel.rowHeight + (stacked ? Style.space(24) : 0)
+  MouseArea { anchors.fill: parent; acceptedButtons: Qt.RightButton; onClicked: row.panel.resetOption(row.option) }
   function put(n) {
     const v = Math.max(limits[1], Math.min(limits[2], n))
     if (v !== value) panel.set(option, v)
@@ -49,6 +50,8 @@ Item {
     Accessible.onIncreaseAction: row.put(value + step)
     Accessible.onDecreaseAction: row.put(value - step)
     onActiveFocusChanged: row.panel.follow(slider)
+    onDraggingChanged: if (dragging) row.panel.prefs.begin(); else row.panel.prefs.end()
+    onRightClicked: row.panel.resetOption(row.option)
     onMoved: n => { slider.forceActiveFocus(); row.put(Math.round(n / step) * step) }
     Keys.onLeftPressed: row.put(value - step)
     Keys.onRightPressed: row.put(value + step)

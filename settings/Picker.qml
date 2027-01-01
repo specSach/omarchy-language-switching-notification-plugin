@@ -13,8 +13,8 @@ Controls.Popup {
   readonly property bool styles: option === "style"
   readonly property bool presets: option === "preset"
   readonly property bool actions: option === "more"
-  readonly property var values: actions ? ["import", "export", "open", "reset"]
-    : presets ? Object.keys(Config.presets)
+  readonly property var values: actions ? ["import", "export", "open", "undo","redo","about","reset"]
+    : presets ? Object.keys(Config.presets).concat(Object.keys(panel.opts.userPresets))
     : option === "monitor" ? [""].concat(panel.controller.monitors)
     : Config.choices[option] || []
   readonly property int cell: Style.space(styles ? 52 : presets ? 56 : 38)
@@ -25,7 +25,7 @@ Controls.Popup {
   dim: false
   padding: Style.space(5)
   width: Math.min(panel.width - panel.pad * 2, Style.space(styles ? 344 : presets ? 374 : 234))
-  height: Math.min(panel.height - panel.pad * 2, cell * values.length + 2 * padding)
+  height: Math.min(panel.height - panel.pad * 2, cell * Math.min(values.length,styles ? 5 : 7) + 2 * padding)
   function show(item, key) {
     trigger = item
     option = key
@@ -33,10 +33,11 @@ Controls.Popup {
     x = Math.max(panel.pad, Math.min(panel.width - panel.pad - width, anchor.x))
     const below = anchor.y + Style.space(3)
     const above = anchor.y - item.height - height - Style.space(3)
-    y = below + height <= panel.height - panel.pad ? below
+    y = styles ? panel.height - panel.pad - height : below + height <= panel.height - panel.pad ? below
       : above >= panel.pad ? above : panel.height - panel.pad - height
     open()
     list.currentIndex = Math.max(0, current)
+    list.positionViewAtIndex(list.currentIndex,ListView.Contain)
     list.forceActiveFocus()
   }
   function accept(index) {
@@ -71,6 +72,7 @@ Controls.Popup {
     boundsBehavior: Flickable.StopAtBounds
     highlightMoveDuration: 0
     keyNavigationEnabled: false
+    Controls.ScrollBar.vertical: Controls.ScrollBar { policy: Controls.ScrollBar.AsNeeded }
     Keys.onPressed: event => {
       if (event.key === Qt.Key_Up || event.key === Qt.Key_Backtab) popup.highlight((currentIndex + count - 1) % count)
       else if (event.key === Qt.Key_Down || event.key === Qt.Key_Tab) popup.highlight((currentIndex + 1) % count)
@@ -100,7 +102,7 @@ Controls.Popup {
         x: Style.space(12)
         height: parent.height
         visible: popup.actions
-        text: ["󰇚", "󰕒", "󰘦", "󰦛"][entry.index] || ""
+        text: ["󰇚", "󰕒", "󰘦","󰕌","󰑎","󰋽", "󰦛"][entry.index] || ""
         font.pixelSize: Style.space(17)
         color: entry.ink
       }
@@ -120,7 +122,8 @@ Controls.Popup {
         width: parent.width - x * 2
         anchors.verticalCenter: parent.verticalCenter
         anchors.verticalCenterOffset: Style.space(11)
-        text: popup.panel.t("panel." + entry.modelData)
+        text: popup.presets && Config.has(popup.panel.opts.userPresets,entry.modelData)
+          ? popup.panel.t("presets") : popup.panel.t("panel." + entry.modelData)
         color: popup.panel.muted
         font.pixelSize: Style.font.bodySmall
       }

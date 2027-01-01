@@ -9,6 +9,7 @@ Item {
   readonly property int current: Config.positions.indexOf(panel.opts.position)
   readonly property int column: current % 3
   readonly property int row: Math.floor(current / 3)
+  readonly property bool dragging: panel.opts.placement === "free" || panel.section === "zones"
   function move(dx, dy) {
     const col = Math.min(2, Math.max(0, column + dx))
     const line = Math.min(2, Math.max(0, row + dy))
@@ -25,6 +26,7 @@ Item {
     border.color: Util.alpha(root.panel.ink, 0.48)
     border.width: Style.space(2)
     Grid {
+      visible: !root.dragging
       anchors.fill: parent
       anchors.margins: Style.space(4)
       columns: 3
@@ -56,6 +58,7 @@ Item {
       }
     }
     Plugin.LayoutIndicator {
+      visible: !root.dragging
       options: root.panel.opts
       labels: root.panel.labels
       translations: root.panel.controller.translations
@@ -67,6 +70,12 @@ Item {
       y: gapY + root.row * (screen.height - height * scale - 2 * gapY) / 2
       Behavior on x { NumberAnimation { duration: Style.duration(160); easing.type: Easing.OutCubic } }
       Behavior on y { NumberAnimation { duration: Style.duration(160); easing.type: Easing.OutCubic } }
+    }
+    Loader {
+      active: root.dragging
+      anchors.fill: parent
+      anchors.margins: Style.space(3)
+      sourceComponent: DragSurface { panel: root.panel }
     }
   }
   Rectangle {
@@ -84,7 +93,8 @@ Item {
   Label {
     anchors.bottom: parent.bottom
     anchors.horizontalCenter: parent.horizontalCenter
-    text: root.panel.t("panel." + root.panel.opts.position)
+    text: root.panel.section === "zones" ? root.panel.t("drawZone") : root.dragging ? root.panel.t("drag")
+      : (root.panel.opts.placement === "grid" ? "" : root.panel.t("fallback")+" · ") + root.panel.t("panel." + root.panel.opts.position)
     color: root.panel.muted
     font.pixelSize: Style.font.body
   }

@@ -5,36 +5,72 @@ import Quickshell.Wayland
 import qs.Commons
 import "." as Local
 import "Config.js" as Config
+import "Placement.js" as Placement
 
 PanelWindow {
   id: panel
   required property var controller
   required property bool requested
-  readonly property var options: Config.resolve(controller.preferences.values, screen?.name || "")
+  readonly property var options: controller.forOutput(screen?.name || "")
   readonly property string mode: controller.previewing ? options.style : Config.profile(options, controller.app, controller.fullscreen)
-  readonly property bool opened: requested && mode !== "hide"
+  readonly property var view: controller.viewFor(screen?.name || "")
+  readonly property var visibleRows: view?.rows.map(row => row.kind) || []
+  readonly property bool opened: requested && mode !== "hide" && visibleRows.length > 0
+  readonly property bool floating: options.placement !== "grid" || options.zones.length > 0 || options.avoidPointer || options.avoidNotices
+  readonly property var reserved: options.respectBar && screen ? Hyprland.monitorFor(screen)?.lastIpcObject?.reserved || [0,0,0,0] : [0,0,0,0]
   readonly property string position: options.position
   readonly property bool topEdge: position.startsWith("top")
   readonly property bool bottomEdge: position.startsWith("bottom")
   readonly property bool leftEdge: position.endsWith("left")
   readonly property bool rightEdge: position.endsWith("right")
-  readonly property int travel: Style.space(10)
+  readonly property int travel: Style.space(options.travel)
   readonly property var dock: controller.dock
   // Follow Omarchy's icon, inset and gap metrics, including text scaling.
-  readonly property int shelf: options.avoidOverlaps && dock.visibility && dock.visibility !== "off"
+  readonly property int shelf: options.avoidOverlaps && options.avoidDock && dock.visibility && dock.visibility !== "off"
     ? Math.round(36 * Style.fontScale) + 2 * Style.spacing.md + Style.spacing.xs : 0
   readonly property int extra: {
     if (!options.avoidOverlaps || !screen) return 0
     const levels = controller.overlayLayers[screen.name]?.levels
     if (!levels) return 0
-    return Config.clearance([...(levels["2"] || []), ...(levels["3"] || [])],
+    return Config.clearance([...(levels["2"] || []), ...(levels["3"] || [])].filter(l => options.avoidOsd || l.namespace !== "omarchy-osd"),
       screen, position, screen.width, screen.height)
   }
   readonly property int gapX: Style.space(options.marginX) + (dock.position === (leftEdge ? "left" : "right") ? shelf : 0)
   readonly property int gapY: Style.space(options.marginY) + Math.max(extra, dock.position === (topEdge ? "top" : "bottom") ? shelf : 0)
   property real progress: 0
+  property string effect: "auto"
+  function localPoint(point) {
+    return point && screen ? {x:point.x-screen.x-reserved[0], y:point.y-screen.y-reserved[1], h:point.h || 0} : null
+  }
+  readonly property var blocks: {
+    const result = []
+    if (!floating || !screen) return result
+    const info = controller.sensors.notices
+    if (options.avoidNotices && info.toasts > 0 && info.notificationDisplays?.includes(screen.name)) {
+      const zoneWidth = Math.min(width,Style.space(460))
+      result.push({x:width-zoneWidth,y:0,w:zoneWidth,h:Math.min(height,Style.space(140*info.toasts))})
+    }
+    if (options.avoidOverlaps) {
+      const levels = controller.overlayLayers[screen.name]?.levels || {}
+      for (const l of [...(levels["2"] || []), ...(levels["3"] || [])]) {
+        if (/osk|wvkbd|squeekboard|onboard|maliit|virtual-keyboard/i.test(l.namespace)) {
+          const p = localPoint(l)
+          result.push({x:p.x,y:p.y,w:l.w,h:l.h})
+        } else if (options.avoidOsd && l.namespace === "omarchy-osd" && l.w >= width-2 && l.h >= height-2) {
+          result.push({x:width*0.3,y:height*0.8,w:width*0.4,h:height*0.2})
+        }
+      }
+      if (shelf) {
+        const vertical = dock.position === "left" || dock.position === "right"
+        result.push({x:dock.position === "right" ? width-shelf : 0, y:dock.position === "bottom" ? height-shelf : 0,
+          w:vertical ? shelf : width,h:vertical ? height : shelf})
+      }
+    }
+    return result
+  }
   function animate() {
     motion.stop()
+    effect = opened ? options.enterEffect : options.exitEffect
     const enter = controller.lockKind ? Math.min(160, options.animationIn) : options.animationIn
     const duration = options.animationsEnabled && !Style.reduceMotion ? Style.duration(opened ? enter : options.animationOut) : 0
     if (!duration) { progress = opened ? 1 : 0; return }
@@ -45,21 +81,28 @@ PanelWindow {
   property bool ready: false
   Component.onCompleted: { ready = true; if (opened) animate() }
   onOpenedChanged: if (ready) animate()
-  NumberAnimation { id: motion; target: panel; property: "progress"; easing.type: Easing.OutCubic }
+  NumberAnimation {
+    id: motion; target: panel; property: "progress"
+    easing.type: Easing.Bezier
+    easing.bezierCurve: Config.curve(panel.options)
+  }
   visible: opened || progress > 0
   color: "transparent"
-  WlrLayershell.namespace: "omarchy-osd"
+  WlrLayershell.namespace: floating ? "language-nt-overlay" : "omarchy-osd"
   WlrLayershell.layer: WlrLayer.Overlay
   WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
   mask: Region {}
-  exclusionMode: ExclusionMode.Normal
+  exclusionMode: options.respectBar ? ExclusionMode.Normal : ExclusionMode.Ignore
   exclusiveZone: 0
-  anchors { right: panel.rightEdge; left: panel.leftEdge; bottom: panel.bottomEdge; top: panel.topEdge }
+  anchors {
+    right: panel.floating || panel.rightEdge; left: panel.floating || panel.leftEdge
+    bottom: panel.floating || panel.bottomEdge; top: panel.floating || panel.topEdge
+  }
   margins {
-    right: panel.rightEdge ? panel.gapX : 0
-    left: panel.leftEdge ? panel.gapX : 0
-    bottom: panel.bottomEdge ? Math.max(0, panel.gapY - panel.travel) : 0
-    top: panel.topEdge ? Math.max(0, panel.gapY - panel.travel) : 0
+    right: !panel.floating && panel.rightEdge ? panel.gapX : 0
+    left: !panel.floating && panel.leftEdge ? panel.gapX : 0
+    bottom: !panel.floating && panel.bottomEdge ? Math.max(0, panel.gapY - panel.travel) : 0
+    top: !panel.floating && panel.topEdge ? Math.max(0, panel.gapY - panel.travel) : 0
   }
   // The card morphs inside a stable, click-through layer. No Wayland resize
   // round trip per animation frame and no clipping when the pill stretches.
@@ -74,22 +117,36 @@ PanelWindow {
     selection: host.selection
     translations: host.translations
     languageNames: host.languageNames
-    expanded: host.expanded
+    expanded: !!panel.view?.expanded
     streak: host.streak
-    rows: host.rows
+    rows: panel.visibleRows
     caps: rows.includes("caps") ? !!host.lockCard?.device.capsLock : host.caps
     num: rows.includes("num") ? !!host.lockCard?.device.numLock : host.num
     animate: panel.opened && panel.progress > 0
     sequence: host.sequence
-    dwell: host.duration
+    dwell: panel.view?.dwell || 900
     opacity: panel.progress
-    transformOrigin: panel.rightEdge ? Item.Right : panel.leftEdge ? Item.Left : Item.Center
-    scale: (panel.options.motion === "fade" ? 1 : 0.97 + 0.03 * panel.progress) * Math.min(1, parent.width / Math.max(1,width))
-    x: panel.leftEdge ? 0 : panel.rightEdge ? parent.width - width : Math.round((parent.width - width) / 2)
-    y: {
-      const gap = Math.min(panel.gapY, panel.travel)
-      const dy = panel.options.motion === "fade" ? 0 : gap * (1 - panel.progress)
-      return panel.topEdge ? gap - dy : panel.bottomEdge ? parent.height - height - gap + dy : Math.round((parent.height - height) / 2) + dy
+    transformOrigin: Item.TopLeft
+    readonly property real fit: Math.min(1, parent.width/Math.max(1,width),parent.height/Math.max(1,height))
+    readonly property bool automatic: panel.effect === "auto" && options.motion !== "fade"
+    readonly property real offset: automatic || panel.effect === "slide" ? panel.travel * (1-panel.progress) : 0
+    readonly property string direction: options.direction !== "auto" ? options.direction : panel.topEdge ? "up" : "down"
+    scale: fit * (1 - (automatic || panel.effect === "zoom" ? options.zoom/100 * (1-panel.progress) : 0))
+    readonly property real gap: Math.min(panel.gapY, panel.travel)
+    readonly property var point: !panel.floating ? ({
+      x:panel.leftEdge ? 0 : panel.rightEdge ? parent.width-width*fit : (parent.width-width*fit)/2,
+      y:panel.topEdge ? gap : panel.bottomEdge ? parent.height-height*fit-gap : (parent.height-height*fit)/2
+    }) : Placement.place(options,parent.width,parent.height,width*fit,height*fit,
+      panel.localPoint(host.sensors.pointer),panel.localPoint(host.sensors.caret),panel.blocks,Style.fontScale)
+    property real px: point.x
+    property real py: point.y
+    component Glide: NumberAnimation {
+      duration: card.moving && panel.progress === 1 && card.options.followPointer ? Style.duration(65) : 0
+      easing.type: Easing.OutCubic
     }
+    Behavior on px { Glide {} }
+    Behavior on py { Glide {} }
+    x: Math.round(px + width*(fit-scale)/2 + offset*(direction === "left" ? -1 : direction === "right" ? 1 : 0))
+    y: Math.round(py + height*(fit-scale)/2 + offset*(direction === "up" ? -1 : direction === "down" ? 1 : 0))
   }
 }

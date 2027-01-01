@@ -7,6 +7,7 @@ Item {
   required property var panel
   readonly property var pages: ["appearance", "position", "motion", "indicators", "behavior"]
   function go(i) {
+    if (panel.section) panel.navigate("")
     panel.tab = (i + pages.length) % pages.length
     buttons.itemAt(panel.tab).forceActiveFocus()
   }
@@ -32,9 +33,31 @@ Item {
         activeFocusOnTab: selected || activeFocus
         Accessible.role: Accessible.PageTab
         Accessible.selected: selected
-        onClicked: sidebar.panel.tab = index
+        onClicked: sidebar.go(index)
         Keys.onDownPressed: sidebar.go(index + 1)
         Keys.onUpPressed: sidebar.go(index - 1)
+      }
+    }
+  }
+  Column {
+    visible: parent.height >= Style.space(377)
+    anchors.bottom: status.top
+    anchors.bottomMargin: Style.space(14)
+    x: Style.space(10)
+    width: parent.width - 2*x
+    Repeater {
+      model: ["presets","search","about"]
+      Action {
+        required property int index
+        required property string modelData
+        width: parent.width
+        icon: ["󰸖","󰍉","󰋽"][index]
+        alignLeft: !sidebar.panel.narrow
+        text: alignLeft ? sidebar.panel.t(modelData) : ""
+        tip: sidebar.panel.t(modelData) + (index === 1 ? "  Ctrl+F" : "")
+        textSize: Style.font.body
+        ink: sidebar.panel.section === modelData ? sidebar.panel.accent : sidebar.panel.muted
+        onClicked: if (index === 1) sidebar.panel.search(); else sidebar.panel.navigate(modelData)
       }
     }
   }

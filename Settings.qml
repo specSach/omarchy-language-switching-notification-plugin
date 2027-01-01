@@ -5,12 +5,14 @@ import qs.Commons
 import qs.Commons as Commons
 import qs.Ui
 import "." as Local
+import "settings" as Editor
 
 Item {
   id: root
   required property var controller
   PanelWindow {
     id: win
+    visible: !pane.placing
     anchors { left: true; right: true; top: true; bottom: true }
     color: "transparent"
     exclusionMode: ExclusionMode.Ignore
@@ -38,6 +40,26 @@ Item {
           duration: Style.duration(120); easing.type: Easing.OutCubic
           onFinished: root.controller.settingsOpen = false
         }
+      }
+    }
+  }
+  Loader {
+    active: pane.placing
+    sourceComponent: PanelWindow {
+      id: desktop
+      screen: Quickshell.screens.find(s => s.name === (pane.scope === "screens" ? pane.subject : root.controller.target)) || win.screen
+      anchors { left: true; right: true; top: true; bottom: true }
+      exclusionMode: pane.opts.respectBar ? ExclusionMode.Normal : ExclusionMode.Ignore
+      exclusiveZone: 0
+      color: "transparent"
+      WlrLayershell.layer: WlrLayer.Overlay
+      WlrLayershell.keyboardFocus: WlrKeyboardFocus.Exclusive
+      WlrLayershell.namespace: "language-nt-placement"
+      Editor.DragSurface {
+        anchors.fill: parent
+        focus: true
+        desktopMode: true
+        panel: pane
       }
     }
   }

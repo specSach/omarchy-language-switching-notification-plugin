@@ -9,7 +9,31 @@ Loader {
   id: pages
   required property var panel
   readonly property var opts: panel.opts
-  sourceComponent: [appearance, positionPage, motion, indicators, behavior][panel.tab]
+  sourceComponent: !panel.section ? [appearance,positionPage,motion,indicators,behavior][panel.tab]
+    : ({palette:palettePage,layouts:layoutsPage,avoidance:avoidancePage,zones:zonesPage,
+        profile:profilePage,tuning:tuningPage,devices:devicesPage,sounds:soundsPage})[panel.section] || libraryPage
+  Component { id: libraryPage; Library { panel: pages.panel } }
+  component Note: Label {
+    x: Style.space(9)
+    width: parent.width - x*2
+    wrapMode: Text.Wrap
+    topPadding: Style.space(7)
+    bottomPadding: topPadding
+    color: pages.panel.muted
+    font.pixelSize: Style.font.body
+  }
+  component Link: Action {
+    required property string page
+    width: parent.width
+    height: pages.panel.rowHeight
+    objectName: page
+    text: pages.panel.t(page)
+    alignLeft: true
+    icon: "󰅂"
+    onActiveFocusChanged: pages.panel.follow(this)
+    property var activate: () => pages.panel.navigate(page)
+    onClicked: activate()
+  }
 
   component Heading: Item {
     required property string title
@@ -45,6 +69,7 @@ Loader {
     Accessible.name: title
     Accessible.description: hint
     onActiveFocusChanged: pages.panel.follow(control)
+    onResetRequested: pages.panel.resetOption(option)
     Column {
       id: words
       x: Style.space(9)
@@ -65,7 +90,8 @@ Loader {
   component Pick: ControlRow {
     id: choice
     readonly property string value: option === "preset" ? Config.matchingPreset(pages.opts) : pages.opts[option]
-    reserved: Math.round(width * 0.5)
+    property bool playable: false
+    reserved: Math.round(width * (playable ? 0.58 : 0.5))
     Accessible.role: Accessible.ComboBox
     Accessible.description: valueText.text
     onClicked: pages.panel.choose(choice, option)
@@ -74,7 +100,7 @@ Loader {
       anchors.right: arrow.left
       anchors.rightMargin: Style.space(8)
       height: parent.height
-      width: choice.reserved - Style.space(40)
+      width: choice.reserved - Style.space(choice.playable ? 80 : 40)
       horizontalAlignment: Text.AlignRight
       text: pages.panel.label(choice.option, choice.value)
       color: pages.panel.accent
@@ -82,11 +108,20 @@ Loader {
     Label {
       id: arrow
       anchors.right: parent.right
-      anchors.rightMargin: Style.space(9)
+      anchors.rightMargin: Style.space(choice.playable ? 45 : 9)
       height: parent.height
       text: "󰅀"
       color: pages.panel.muted
       font.pixelSize: Style.space(16)
+    }
+    Action {
+      visible: choice.playable
+      anchors.right: parent.right
+      width: height; height: parent.height
+      icon: "󰐊"
+      tip: pages.panel.t("preview")
+      onClicked: pages.panel.controller.sound(choice.option.replace("Sound",""),choice.option !== "offSound")
+      onActiveFocusChanged: pages.panel.follow(this)
     }
   }
   component Check: ControlRow {
@@ -120,10 +155,47 @@ Loader {
     }
   }
   component Range: SliderField { panel: pages.panel }
+  component Coordinates: Column {
+    width: parent.width
+    visible: pages.opts.placement === "free"
+    Link {
+      page: "move"
+      icon: "󰆾"
+      selected: true
+      activate: () => { pages.panel.placing = true }
+    }
+    Repeater {
+      model: ["freeX","freeY"]
+      Field {
+        required property string modelData
+        panel: pages.panel; option: modelData; title: panel.t(option)+" (%)"
+        value: String(pages.opts[option])
+        limit: 8
+        valid: s => /^\d{1,3}([.,]\d{1,4})?$/.test(s) && Number(s.replace(",","."))<=100
+        onCommit: text => pages.panel.set(option,Number(text.replace(",",".")))
+        onReset: pages.panel.resetOption(option)
+      }
+    }
+    Check { option:"snap" }
+  }
+  component AnchorOptions: Column {
+    width: parent.width
+    visible: ["caret","pointer"].includes(pages.opts.placement)
+    Pick { option:"side" }
+    Range { option:"pointerGap"; unit:"px" }
+    Check { option:"followPointer"; visible: pages.opts.placement === "pointer" }
+    Note { visible: pages.opts.placement === "caret"; text: pages.panel.t("caretHint") }
+  }
   component More: Column {
     id: group
     required property string title
     property bool expanded: false
+    Connections {
+      target: pages.panel
+      function onHighlightChanged() {
+        if (body.children.some(c => c.objectName === pages.panel.highlight && c.objectName)) group.expanded = true
+      }
+    }
     onHeightChanged: if (expanded) pages.panel.reveal(group)
     default property alias entries: body.data
     width: parent.width
@@ -159,7 +231,7 @@ Loader {
   Component {
     id: appearance
     Column {
-      readonly property bool multiple: !["micro", "typography"].includes(pages.opts.style)
+      readonly property bool multiple: ["dynamic","minimal","classic","underline"].includes(pages.opts.style)
       Heading { title: "design"; first: true }
       Pick { option: "preset" }
       Pick { option: "style" }
@@ -170,9 +242,10 @@ Loader {
       Check { option: "showIcon"; visible: parent.multiple }
       Check { option: "showLabel"; visible: pages.opts.style === "classic" }
       Check { option: "showAllLayouts"; visible: parent.multiple && pages.opts.motion !== "roll" }
-      More {
-        title: "advanced"
-        Check { option: "followSystemCorners" }
+      Flow {
+        width: parent.width
+        Link { width: parent.width < Style.space(430) ? parent.width : parent.width*0.46; page:"palette"; icon:"󰏘" }
+        Link { width: parent.width < Style.space(430) ? parent.width : parent.width*0.54; page:"layouts"; icon:"󰌌" }
       }
     }
   }
@@ -180,6 +253,9 @@ Loader {
     id: positionPage
     Column {
       Heading { title: "screen"; first: true }
+      Pick { option:"placement" }
+      Coordinates {}
+      AnchorOptions {}
       Check { option: "activeMonitorOnly" }
       Pick {
         option: "monitor"
@@ -187,9 +263,14 @@ Loader {
         hint: !pages.opts.monitor ? pages.panel.t("panel.autoHint") : ""
       }
       Check { option: "avoidOverlaps" }
-      Heading { title: "margins"; visible: pages.opts.position !== "center" }
-      Range { option: "marginX"; unit: "px"; visible: /left$|right$/.test(pages.opts.position) }
-      Range { option: "marginY"; unit: "px"; visible: /^top|^bottom/.test(pages.opts.position) }
+      Heading { title: "margins"; visible: pages.opts.placement !== "free" && pages.opts.position !== "center" }
+      Range { option: "marginX"; unit: "px"; visible: pages.opts.placement !== "free" && /left$|right$/.test(pages.opts.position) }
+      Range { option: "marginY"; unit: "px"; visible: pages.opts.placement !== "free" && /^top|^bottom/.test(pages.opts.position) }
+      Flow {
+        width: parent.width
+        Link { width: parent.width < Style.space(430) ? parent.width : parent.width/2; page:"avoidance"; icon:"󰘖" }
+        Link { width: parent.width < Style.space(430) ? parent.width : parent.width/2; page:"screens"; icon:"󰍹" }
+      }
     }
   }
   Component {
@@ -205,19 +286,16 @@ Loader {
       Check { option: "combineLayout" }
       Check { option: "smoothResize"; enabled: pages.opts.animationsEnabled }
       More {
-        title: "panel.timings"
+        title: "advanced"
         enabled: pages.opts.animationsEnabled
         Range { option: "animationIn"; step: 10 }
         Range { option: "animationSwitch"; step: 10 }
         Range { option: "animationOut"; step: 10 }
-      }
-      More {
-        title: "panel.effects"
-        enabled: pages.opts.animationsEnabled
         Check { option: "rowMotion" }
         Check { option: "fadeNames" }
         Check { option: "progress" }
       }
+      Link { page:"tuning"; icon:"󱖏" }
     }
   }
   Component {
@@ -231,6 +309,8 @@ Loader {
       Check { option: "lockColors" }
       Check { option: "combineLocks" }
       Check { option: "layoutLocks" }
+      Link { page:"devices"; icon:"󰌌" }
+      Link { page:"sounds"; icon:"󰕾" }
     }
   }
   Component {
@@ -240,8 +320,11 @@ Loader {
       Check { option: "smart"; hint: pages.panel.t("panel.smartHint") }
       Pick { option: "fullscreen" }
       Pick { option: "games" }
+      Link { page:"apps"; icon:"󰀻" }
+      Link { page:"themes"; icon:"󰏘" }
       Heading { title: "general" }
       Check { option: "showOnStartup" }
+      Link { page:"presets"; icon:"󰠘" }
       More {
         title: "advanced"
         Action {
@@ -252,6 +335,213 @@ Loader {
           onActiveFocusChanged: pages.panel.follow(this)
           onClicked: pages.panel.action("open")
         }
+      }
+    }
+  }
+  Component {
+    id: avoidancePage
+    Column {
+      Check { option:"respectBar" }
+      Check { option:"avoidOverlaps" }
+      Check { option:"avoidDock"; enabled: pages.opts.avoidOverlaps }
+      Check { option:"avoidOsd"; enabled: pages.opts.avoidOverlaps }
+      Check { option:"avoidPointer" }
+      Check { option:"avoidNotices" }
+      Link { page:"zones" }
+    }
+  }
+  Component {
+    id: zonesPage
+    Column {
+      Note { text: pages.panel.t("zoneHint") }
+      Repeater {
+        model: pages.opts.zones
+        Action {
+          required property int index
+          required property var modelData
+          width: parent.width; alignLeft: true
+          icon: "󰅖"
+          text: pages.panel.t("zone")+" "+(index+1)+"   "+modelData.w+"% × "+modelData.h+"%"
+          tip: pages.panel.t("remove")
+          onClicked: pages.panel.set("zones",pages.opts.zones.filter((z,i) => i !== index))
+          onActiveFocusChanged: pages.panel.follow(this)
+        }
+      }
+    }
+  }
+  Component {
+    id: profilePage
+    Column {
+      Note { text: pages.panel.t("inherited") }
+      Check { option:"hidden" }
+      Pick { option:"style" }
+      Pick { option:"material" }
+      Range { option:"size"; step: 5; unit:"%" }
+      Pick { option:"placement" }
+      Pick { option:"position"; visible: pages.opts.placement !== "free" }
+      Coordinates {}
+      AnchorOptions {}
+      Range { option:"marginX"; unit:"px"; visible: pages.opts.placement !== "free" && /left$|right$/.test(pages.opts.position) }
+      Range { option:"marginY"; unit:"px"; visible: pages.opts.placement !== "free" && /^top|^bottom/.test(pages.opts.position) }
+      Range { option:"displayDuration"; step:50 }
+      Check { option:"adaptiveTimer" }
+      Pick { option:"motion"; title: pages.panel.t("panel.effect") }
+      Check { option:"animationsEnabled" }
+      Check { option:"capsLock" }
+      Check { option:"numLock" }
+      Range { option:"lockDuration"; step:50 }
+    }
+  }
+  Component {
+    id: palettePage
+    Column {
+      Check { option:"customLook" }
+      Repeater {
+        model: pages.opts.customLook ? Config.paints : []
+        Field {
+          required property string modelData
+          required property int index
+          panel: pages.panel; option: modelData; paint: true
+          value: pages.opts[option] || "#"+[panel.color,panel.ink,panel.accent,panel.muted][index].toString().slice(-6)
+          limit: 7; valid: s => /^#[0-9a-f]{6}$/i.test(s)
+          onCommit: text => panel.set(option,text)
+          onReset: panel.resetOption(option)
+        }
+      }
+      Range { option:"opacity"; unit:"%"; visible: pages.opts.customLook }
+      Range { option:"outlineWidth"; unit:"px"; visible: pages.opts.customLook }
+      Check { option:"followSystemCorners" }
+      Range { option:"cornerSize"; unit:"px"; visible: !pages.opts.followSystemCorners }
+      Range { option:"paddingSize"; unit:"%" }
+      Range { option:"textSize"; unit:"%" }
+      Range { option:"iconSize"; unit:"%" }
+      Link {
+        page:"systemLook"; icon:"󰦛"
+        activate: () => pages.panel.write({customLook:false,followSystemCorners:true,textSize:100,iconSize:100,paddingSize:100,material:"system"})
+      }
+    }
+  }
+  Component {
+    id: layoutsPage
+    Column {
+      Flow {
+        width: parent.width
+        Repeater {
+          model: pages.panel.labels
+          Action {
+            required property string modelData
+            required property int index
+            text: modelData
+            selected: pages.panel.layoutCode === modelData
+            onClicked: pages.panel.layoutCode = modelData
+          }
+        }
+      }
+      Repeater {
+        model: ["aliases","titles","colors"]
+        Field {
+          required property string modelData
+          required property int index
+          panel: pages.panel; option: modelData
+          value: pages.opts[option][panel.layoutCode] || ""
+          placeholder: [panel.layoutCode,panel.controller.translations.t("lang."+panel.layoutCode,panel.layoutCode),panel.t("systemLanguage")][index]
+          paint: index === 2
+          limit: [5,32,7][index]
+          valid: s => !s || (paint ? /^#[\da-f]{6}$/i.test(s) : index === 0 ? !/[<>\s]/.test(s) : !/[<>]/.test(s))
+          onCommit: text => panel.mapValue(option,panel.layoutCode,text || undefined)
+          onReset: panel.mapValue(option,panel.layoutCode,undefined)
+        }
+      }
+      Note { text: pages.panel.t("glyphs") }
+      IconChooser {
+        panel: pages.panel; selectedIcon: pages.opts.glyphs[panel.layoutCode] || Config.icons[0]
+        onChosen: icon => panel.mapValue("glyphs",panel.layoutCode,icon)
+      }
+      Link {
+        page:"resetLayout"; icon:"󰦛"
+        activate: () => {
+          const changes = {}
+          for (const k of ["aliases","titles","colors","glyphs"]) {
+            changes[k] = Object.assign({},pages.opts[k])
+            delete changes[k][pages.panel.layoutCode]
+          }
+          pages.panel.write(changes)
+        }
+      }
+    }
+  }
+  Component {
+    id: devicesPage
+    Column {
+      Check { option:"scrollLock" }
+      Check { option:"insertMode" }
+      Check { option:"keyboardConnected" }
+      Check { option:"keyboardDisconnected" }
+      Check { option:"keyboardBattery" }
+      Check { option:"mouseBattery" }
+      Range { option:"batteryThreshold"; unit:"%"; visible: pages.opts.keyboardBattery || pages.opts.mouseBattery }
+      Note { text: pages.panel.t("deviceHint") }
+    }
+  }
+  Component {
+    id: soundsPage
+    Column {
+      Check { option:"soundEnabled" }
+      Range { option:"volume"; unit:"%" }
+      Pick { option:"layoutSound"; playable:true }
+      Pick { option:"capsSound"; playable:true }
+      Pick { option:"numSound"; playable:true }
+      Check { option:"differentOff" }
+      Pick { option:"offSound"; playable:true; visible:pages.opts.differentOff }
+      Field {
+        panel: pages.panel
+        option:"customSound"; limit:76
+        value: pages.opts.customSound
+        valid: s => /^[^<>\/\\\x00-\x1f]{1,72}\.wav$/i.test(s)
+        onCommit: text => panel.set(option,text)
+        onReset: panel.resetOption(option)
+      }
+      Note { text:"~/.config/omarchy/osd.language_nt.sounds/" }
+    }
+  }
+  Component {
+    id: tuningPage
+    Column {
+      Link { page:"replay"; icon:"󰐊"; selected:true; activate: () => pages.panel.replay() }
+      Action {
+        objectName: "slow"
+        width: parent.width; alignLeft: true
+        icon: pages.panel.slow ? "󰄬" : "󰄱"
+        text: pages.panel.t("slow")
+        onClicked: pages.panel.slow = !pages.panel.slow
+      }
+      Pick { option:"enterEffect" }
+      Pick { option:"motion"; title: pages.panel.t("panel.effect") }
+      Pick { option:"exitEffect" }
+      Pick { option:"direction" }
+      Range { option:"zoom"; unit:"%" }
+      Range { option:"travel"; unit:"px" }
+      Pick { option:"easing" }
+      Canvas {
+        width: parent.width; height: Style.space(90)
+        property var points: Config.curve(pages.opts)
+        property color ink: pages.panel.accent
+        onInkChanged: requestPaint()
+        onPointsChanged: requestPaint()
+        onPaint: {
+          const c = getContext("2d"), w = width-24, h = height-16
+          c.reset()
+          c.strokeStyle = ink
+          c.lineWidth = 2
+          c.beginPath()
+          c.moveTo(12,8+h)
+          c.bezierCurveTo(12+w*points[0],8+h*(1-points[1]),12+w*points[2],8+h*(1-points[3]),12+w,8)
+          c.stroke()
+        }
+      }
+      Repeater {
+        model: pages.opts.easing === "bezier" ? ["x1","y1","x2","y2"] : []
+        Range { required property string modelData; option:modelData; unit:"%" }
       }
     }
   }

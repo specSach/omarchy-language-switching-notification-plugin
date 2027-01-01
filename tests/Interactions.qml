@@ -70,8 +70,7 @@ Item {
       check(panel.tab === 1, "section shortcut")
       break
     case 4:
-      key(Qt.Key_Tab)
-      key(Qt.Key_Tab)
+      for (let i=0; i<5; ++i) key(Qt.Key_Tab)
       key(Qt.Key_Left)
       check(panel.opts.position === "bottom" && !named(panel, "marginX").visible, "monitor navigation")
       break
@@ -119,7 +118,7 @@ Item {
       key(Qt.Key_3, Qt.ControlModifier)
       break
     case 12:
-      click("panel.timings")
+      click("advanced")
       break
     case 13:
       click("animationOutInput")
@@ -142,6 +141,137 @@ Item {
       break
     case 16:
       check(!panel.prefs.saving && !panel.prefs.problem, "final save")
+      panel.navigate("palette")
+      panel.set("customLook",true)
+      break
+    case 17:
+      panel.set("backgroundColor","#112233")
+      key(Qt.Key_Z,Qt.ControlModifier)
+      check(!panel.opts.backgroundColor,"undo")
+      key(Qt.Key_Z,Qt.ControlModifier|Qt.ShiftModifier)
+      check(panel.opts.backgroundColor === "#112233","redo")
+      panel.navigate("layouts")
+      break
+    case 18:
+      panel.navigate("presets")
+      break
+    case 19:
+      panel.navigate("themes")
+      break
+    case 20:
+      panel.navigate("apps")
+      break
+    case 21:
+      panel.navigate("profile","profiles","foot")
+      panel.set("style","keycap")
+      check(panel.opts.style === "keycap" && panel.controller.options.style === "dynamic","app isolation")
+      break
+    case 22:
+      panel.navigate("screens")
+      break
+    case 23:
+      panel.navigate("tuning")
+      panel.set("easing","bezier")
+      panel.replay()
+      break
+    case 24:
+      panel.navigate("sounds")
+      break
+    case 25:
+      panel.navigate("devices")
+      break
+    case 26:
+      panel.navigate("about")
+      break
+    case 27:
+      key(Qt.Key_2,Qt.ControlModifier)
+      panel.set("placement","free")
+      break
+    case 28: {
+      const surface = named(panel,"dragSurface")
+      check(!!surface,"missing free drag")
+      events.mousePress(surface,10,10,Qt.LeftButton,0,0)
+      events.mouseMove(surface,surface.width*.8,surface.height*.7,0,Qt.LeftButton,0)
+      events.mouseRelease(surface,surface.width*.8,surface.height*.7,Qt.LeftButton,0,0)
+      check(panel.opts.freeX > 70 && panel.opts.freeY > 60,"free drag")
+      break
+    }
+    case 29:
+      panel.navigate("zones")
+      break
+    case 30: {
+      const surface = named(panel,"dragSurface")
+      events.mousePress(surface,10,10,Qt.LeftButton,0,0)
+      events.mouseRelease(surface,110,60,Qt.LeftButton,0,0)
+      check(panel.opts.zones.length === 1,"zone creation")
+      break
+    }
+    case 31:
+      panel.navigate("avoidance")
+      key(Qt.Key_F,Qt.ControlModifier)
+      break
+    case 32:
+      for (const c of "VOLUME") key(c.charCodeAt(0))
+      key(Qt.Key_Return)
+      break
+    case 33:
+      check(panel.section === "sounds","search selection")
+      panel.prefs.apply(snapshot,true)
+      panel.navigate("")
+      key(Qt.Key_1,Qt.ControlModifier)
+      break
+    case 34:
+      panel.locate("freeX",1,"")
+      break
+    case 35:
+      check(named(panel,"placement").activeFocus,"hidden result should focus placement")
+      panel.set("placement","free")
+      break
+    case 36:
+      click("move")
+      break
+    case 37:
+      check(panel.placing,"desktop placement")
+      key(Qt.Key_Right,Qt.ShiftModifier)
+      key(Qt.Key_Escape)
+      check(!panel.placing && panel.opts.freeX === 50,"desktop cancel")
+      break
+    case 38:
+      click("move")
+      break
+    case 39:
+      key(Qt.Key_Left)
+      key(Qt.Key_Return)
+      check(!panel.placing && panel.opts.freeX < 50,"desktop keyboard commit")
+      panel.navigate("themes")
+      panel.mapValue("themes","catppuccin",{style:"status"})
+      panel.set("size",125)
+      check(panel.opts.style === "status" && panel.opts.size === 125 && !panel.prefs.values.size,"theme isolation")
+      panel.controller.theme = "other"
+      check(panel.opts.size === 100 && panel.opts.style === "dynamic","theme switch")
+      panel.controller.theme = "catppuccin"
+      panel.navigate("presets")
+      panel.mapValue("userPresets","Test",{style:"split",freeX:6.25})
+      panel.prefs.exportPreset("Test")
+      break
+    case 40:
+      check(panel.prefs.notice === "exported","preset export")
+      panel.mapValue("userPresets","Test",undefined)
+      panel.prefs.importPreset()
+      check(panel.opts.userPresets.Test?.style === "split","preset import")
+      panel.set("preset","Test")
+      check(panel.opts.style === "split" && panel.opts.freeX === 6.25,"preset apply")
+      panel.prefs.importPreset()
+      check(panel.prefs.problem === "Test","preset conflict")
+      panel.prefs.apply(snapshot,true)
+      panel.locate("animationOut",2,"")
+      break
+    case 41:
+      check(named(panel,"animationOut").visible,"collapsed result")
+      panel.navigate("")
+      break
+    case 43:
+      check(!panel.prefs.saving && !panel.prefs.problem, "restored fixture")
       return true
     }
     return false

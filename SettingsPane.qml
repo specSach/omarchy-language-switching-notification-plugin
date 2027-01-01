@@ -7,12 +7,24 @@ import qs.Ui
 import "." as Local
 import "settings" as SettingsUi
 import "Config.js" as Config
+import "settings/Copy.js" as Copy
 
 BorderSurface {
   id: pane
   required property var controller
   readonly property var prefs: controller.preferences
-  readonly property var opts: controller.options
+  property string section: ""
+  property string scope: ""
+  property string subject: ""
+  property string layoutCode: labels[0]
+  property bool placing: false
+  property string highlight: ""
+  property bool slow: false
+  readonly property var opts: !scope ? controller.options : Config.resolve(prefs.values,
+    scope === "screens" ? subject : "", scope === "profiles" ? subject : "", controller.theme || "")
+  readonly property bool mapping: tab === 1 && (!section || section === "zones")
+  readonly property bool showSample: !mapping && !["about","themes","screens","apps","devices","sounds","avoidance"].includes(section)
+  readonly property var applicationNames: controller.applications || []
   readonly property color ink: Commons.Color.popups.text
   readonly property color accent: Commons.Color.accent
   readonly property color muted: Util.mix(color, ink, 0.77)
@@ -39,26 +51,70 @@ BorderSurface {
   function t(key) {
     if (key === "capsLock") return "Caps Lock"
     if (key === "numLock") return "Num Lock"
-    return strings.t(key)
+    return Copy.get(key,strings.language) || strings.t(key,strings.t("panel."+key))
   }
   function label(key, value) {
-    if (key === "more") return t("panel." + value)
+    if (key === "more") return Copy.get(value,strings.language) || t("panel." + value)
     if (key === "monitor") return value || t("auto")
+    if (key === "preset" && Config.has(opts.userPresets,value)) return value
     if (key === "uiLanguage") return value === "system" ? t("systemLanguage") : value === "ru" ? "Русский" : "English"
     if (!value) return t("panel.custom")
     if (value === "inherit" || value === "hide") return t(value === "inherit" ? "auto" : "hide")
-    return strings.t("choice." + value, value[0].toUpperCase() + value.slice(1))
+    if (key === "position") return t("panel."+value)
+    if (value === "auto") return t("auto")
+    return strings.t("choice." + value, Copy.get(value,strings.language) || value[0].toUpperCase() + value.slice(1))
   }
+  function navigate(next, group, id) {
+    highlight = ""
+    scope = group || ""
+    subject = id || ""
+    section = next
+    preview.reset(!!next)
+    scroll.contentY = 0
+    pane.forceActiveFocus()
+    transition.restart()
+  }
+  function back() {
+    if (scope) navigate(scope === "screens" ? "screens" : "apps")
+    else navigate(section === "zones" ? "avoidance" : "")
+  }
+  function mapValue(map, key, value) {
+    if (!key || key in Object.prototype) return false
+    const updated = Object.assign({},prefs.values[map] || {})
+    if (value === undefined) delete updated[key]
+    else updated[key] = value
+    return prefs.update(map,updated)
+  }
+  function write(changes) {
+    if (!changes) return false
+    const name = controller.theme || ""
+    const rule = scope === "profiles" ? Config.rule(prefs.values,subject) : prefs.values[scope]?.[subject]
+    const next = Object.assign({},scope ? rule : prefs.values)
+    const bound = !scope && prefs.values.themes?.[name]
+    const overrides = Object.assign({},bound || {})
+    for (const key of Object.keys(changes)) {
+      const target = bound && !Config.globals.includes(key) && !Config.maps.includes(key) ? overrides : next
+      if (changes[key] === undefined) delete target[key]
+      else target[key] = changes[key]
+    }
+    if (bound && !("themes" in changes)) next.themes = Object.assign({},next.themes,{[name]:overrides})
+    return scope ? mapValue(scope,subject,Object.keys(next).length ? next : undefined) : prefs.apply(next,false)
+  }
+  function savePosition(x,y) { write({placement:"free",freeX:x,freeY:y}) }
+  function resetOption(key) { if (key !== "preset") write({[key]:undefined}) }
   function set(key, value) {
-    if (key === "preset") prefs.apply(Object.assign({}, prefs.values, Config.presets[value]), false)
-    else if (!prefs.update(key, value)) return
+    if (key === "preset") write(Config.presetData(opts,value))
+    else if (Config.globals.includes(key)) prefs.update(key,value)
+    else if (!write({[key]:value})) return
     if (["style", "preset", "showIcon", "showLabel", "showAllLayouts", "uiLanguage"].includes(key)) preview.reset()
     if (key === "motion") preview.play("layout")
     if (key === "monitor") controller.preview()
   }
   function choose(anchor, key) { picker.show(anchor, key) }
   function action(key) {
-    if (key === "open") {
+    if (key === "about") navigate("about")
+    else if (key === "undo" || key === "redo") prefs.history(key === "redo")
+    else if (key === "open") {
       prefs.flush()
       Quickshell.execDetached(["omarchy-launch-editor", prefs.path])
       controller.settingsOpen = false
@@ -72,8 +128,40 @@ BorderSurface {
   function dismiss() {
     if (picker.visible) picker.close()
     else if (confirmation) dialog.canceled()
+    else if (section) back()
     else closeRequested()
   }
+  function search() { finder.open() }
+  function locate(key, index, page) {
+    tab = index
+    navigate(page || "")
+    highlight = key
+    flash.restart()
+    Qt.callLater(focusResult)
+  }
+  function focusResult() {
+    if (!highlight) return
+    function find(item, key) {
+      if (item.objectName === key) return item
+      for (const child of item.children) {
+        const hit = find(child,key)
+        if (hit) return hit
+      }
+      return null
+    }
+    let target = find(form,highlight)
+    if (!target || !target.visible) {
+      const groups = {freeX:"placement",freeY:"placement",snap:"placement",move:"placement",side:"placement",
+        pointerGap:"placement",followPointer:"placement",marginX:"placement",marginY:"placement",monitor:"activeMonitorOnly",
+        showIcon:"style",showLabel:"style",showAllLayouts:"style",cornerSize:"followSystemCorners",
+        x1:"easing",x2:"easing",y1:"easing",y2:"easing",batteryThreshold:"keyboardBattery",offSound:"differentOff"}
+      target = find(form,groups[highlight] || "customLook")
+    }
+    if (target && target.visible) { target.forceActiveFocus(); reveal(target) }
+  }
+  Timer { id: flash; interval: 1700; onTriggered: pane.highlight = "" }
+  Timer { id: focusLater; interval: 215; onTriggered: pane.focusResult() }
+  onHighlightChanged: if (highlight) focusLater.restart()
   function follow(item) {
     if (!item.activeFocus || !item.parent) return
     reveal(item)
@@ -85,18 +173,20 @@ BorderSurface {
       scroll.contentY = Math.min(top, top + item.height - scroll.height)
   }
   function testLock(kind) { preview.play(kind, true) }
-  function demo() { preview.play(preview.kind, true) }
-  onTabChanged: {
-    scroll.contentY = 0
-    preview.reset()
-    transition.restart()
+  function replay() { preview.replay() }
+  function demo() {
+    if (scope) controller.scopedPreview(scope,subject)
+    else preview.play(preview.kind, true)
   }
+  onTabChanged: navigate("")
   Keys.onPressed: event => {
     if (confirmation) { dialog.handleKey(event); event.accepted = true; return }
     if (event.key === Qt.Key_Escape) dismiss()
     else if (event.modifiers & Qt.ControlModifier) {
       if (event.key >= Qt.Key_1 && event.key <= Qt.Key_5) sidebar.go(event.key - Qt.Key_1)
       else if (event.key === Qt.Key_P) demo()
+      else if (event.key === Qt.Key_F) search()
+      else if (event.key === Qt.Key_Z) prefs.history(!!(event.modifiers & Qt.ShiftModifier))
       else return
     } else return
     event.accepted = true
@@ -130,23 +220,54 @@ BorderSurface {
       anchors.margins: pane.pad
       anchors.topMargin: Style.space(pane.shortPanel ? 8 : 16)
       anchors.bottomMargin: Style.space(9)
+      Item {
+        id: trail
+        width: parent.width
+        visible: !!pane.section
+        height: visible ? Style.space(42) : 0
+        SettingsUi.Action {
+          width: height
+          icon: "󰁍"
+          tip: pane.t("back")
+          onClicked: pane.back()
+        }
+        SettingsUi.Label {
+          x: Style.space(44)
+          width: parent.width - x - clear.width
+          height: Style.space(36)
+          text: pane.scope ? pane.subject : pane.t(pane.section)
+          font.pixelSize: Style.font.title
+          font.bold: true
+        }
+        SettingsUi.Action {
+          id: clear
+          width: visible ? implicitWidth : 0
+          visible: !!pane.scope
+          anchors.right: parent.right
+          text: pane.t("remove")
+          ink: Commons.Color.urgent
+          onClicked: { pane.mapValue(pane.scope,pane.subject,undefined); pane.back() }
+        }
+      }
       SettingsUi.Preview {
         id: preview
+        y: trail.height
         panel: pane
         width: parent.width
-        visible: pane.tab !== 1
+        visible: pane.showSample
         height: visible ? Style.space(pane.shortPanel ? 90 : pane.tab === 3 ? 150 : 116) : 0
       }
       Loader {
         id: monitor
+        y: trail.height
         width: parent.width
-        active: pane.tab === 1
-        height: active ? Style.space(pane.shortPanel ? 152 : 210) : 0
+        active: pane.mapping
+        height: active ? Style.space(pane.shortPanel ? 143 : 188) : 0
         sourceComponent: SettingsUi.MonitorPicker { panel: pane }
       }
       Flickable {
         id: scroll
-        y: preview.height + monitor.height + Style.space(4)
+        y: trail.height + preview.height + monitor.height + Style.space(4)
         height: Math.max(1, parent.height - y)
         width: parent.width + Style.space(10)
         contentWidth: width
@@ -168,6 +289,7 @@ BorderSurface {
     }
   }
   SettingsUi.Picker { id: picker; panel: pane }
+  SettingsUi.Search { id: finder; panel: pane }
   ConfirmDialog {
     id: dialog
     anchors.fill: parent

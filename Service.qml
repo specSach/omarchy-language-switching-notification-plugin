@@ -4,6 +4,7 @@ import Quickshell.Hyprland
 import Quickshell.Io
 import Quickshell.Wayland
 import qs.Commons
+import qs.Commons as Commons
 import "." as Local
 import "LayoutModel.js" as Model
 import "Config.js" as Config
@@ -25,8 +26,10 @@ Item {
   property double lastSwitch: 0
   property string lastKey: ""
   property var lockCard: null
-  property var timeline: []
-  readonly property var rows: timeline.map(row => row.kind)
+  property var views: []
+  function viewFor(name) { return views.find(v => v.name === name) }
+  readonly property var primary: views.find(v => v.active && v.name === output) || views.find(v => v.active)
+  readonly property var rows: primary?.rows.map(row => row.kind) || []
   readonly property string lockKind: rows.filter(kind => kind !== "layout").pop() || ""
   property var sourceDevice: null
   property string lastInput: ""
@@ -35,7 +38,8 @@ Item {
   property var lockQueue: []
   property bool settingsOpen: false
   property bool previewing: false
-  property bool expanded: false
+  property string exampleOutput: ""
+  property string exampleApp: ""
   property int demoIndex: -1
   property var overlayLayers: ({})
   property string app: ""
@@ -47,13 +51,21 @@ Item {
   property bool showing: false
   property string output: ""
   property string warmOutput: ""
-  readonly property var options: Config.resolve(store.values, "")
+  readonly property string theme: themeName.text.trim()
+  readonly property var options: Config.resolve(store.values, "", "", theme)
   readonly property var preferences: store
   readonly property var translations: strings
   readonly property var monitors: Quickshell.screens.map(s => s.name)
   readonly property string activeOutput: Hyprland.focusedMonitor?.name || monitors[0] || ""
-  readonly property string target: options.monitor && monitors.includes(options.monitor) ? options.monitor : activeOutput
-  readonly property var currentOptions: Config.resolve(store.values, output)
+  readonly property string target: exampleOutput && monitors.includes(exampleOutput) ? exampleOutput
+    : options.monitor && monitors.includes(options.monitor) ? options.monitor : activeOutput
+  readonly property var currentOptions: forOutput(output)
+  readonly property var sensors: sources
+  readonly property var activeApp: ToplevelManager.activeToplevel?.appId || Hyprland.activeToplevel?.lastIpcObject?.class || ""
+  readonly property var applications: settingsOpen ? [...new Set(ToplevelManager.toplevels.values.map(w => w.appId)
+    .filter(id => id && /^[\w. :+-]{1,100}$/.test(id) && !(id in Object.prototype)).map(id => id.toLowerCase()))].sort() : []
+  function forOutput(name) { return Config.resolve(store.values, name, previewing ? exampleApp : app, theme) }
+  function sound(kind, on) { sources.play(kind,on,true) }
   readonly property var dock: {
     try { return JSON.parse(shellConfig.text).dock || {} } catch (_) { return {} }
   }
@@ -72,57 +84,111 @@ Item {
   readonly property bool locked: !!shell?.sessionLocked
   readonly property string home: (Quickshell.env("XDG_CONFIG_HOME") || Quickshell.env("HOME") + "/.config") + "/omarchy/"
   Local.Preferences { id: store; directory: root.home }
+  WatchedFile { id: themeName; path: Commons.Color.stateHome + "/omarchy/current/theme.name" }
+  Local.Sensors { id: sources; host: root }
+  property string message: ""
+  function extra(title, detail) {
+    const opts = Config.resolve(store.values,target,activeApp,theme)
+    if (locked || settingsOpen || Config.profile(opts,activeApp,!!ToplevelManager.activeToplevel?.fullscreen) === "hide") return
+    message = title + "   " + detail
+    clearMessage.restart()
+  }
+  function insert(overwrite) {
+    if (options.insertMode) extra("Insert",strings.t(overwrite ? "panel.overwrite" : "panel.insert"))
+  }
+  Timer { id: clearMessage; interval: 1900; onTriggered: root.message = "" }
+  Loader {
+    active: !!root.message && !root.locked
+    sourceComponent: PanelWindow {
+      screen: Quickshell.screens.find(s => s.name === root.target) || Quickshell.screens[0]
+      anchors.bottom: true
+      margins.bottom: Style.space(84)
+      exclusionMode: ExclusionMode.Normal
+      exclusiveZone: 0
+      mask: Region {}
+      color: "transparent"
+      WlrLayershell.namespace: "omarchy-osd"
+      WlrLayershell.layer: WlrLayer.Overlay
+      WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
+      implicitWidth: Math.ceil(label.implicitWidth) + Style.space(36)
+      implicitHeight: Style.space(46)
+      Rectangle {
+        anchors.fill: parent
+        radius: Style.cornerRadius
+        color: Commons.Color.popups.background
+        border.color: Commons.Color.accent
+        NumberAnimation on opacity { from: 0; to: 1; duration: Style.duration(145); easing.type: Easing.OutCubic }
+        Text {
+          id: label
+          anchors.centerIn: parent
+          textFormat: Text.PlainText
+          text: root.message
+          color: Commons.Color.popups.text
+          font.family: Style.font.family
+          font.pixelSize: Style.font.subtitle
+        }
+      }
+    }
+  }
   WatchedFile { id: shellConfig; path: root.home + "shell.json" }
   Local.PluginStrings { id: strings; preference: root.options.uiLanguage }
 
-  function reveal(card, preview, demo) {
+  function scopedPreview(scope, subject) { reveal(null,true,undefined,scope,subject) }
+  function reveal(card, preview, demo, scope, subject) {
     const kind = card?.kind || ""
     if (locked || (!kind && !codes[index])) return
+    exampleOutput = scope === "screens" ? subject : ""
+    exampleApp = scope === "profiles" ? subject : ""
     const now = Date.now()
     const key = kind || (codes.join(",") + ":" + index)
     if (!preview && !kind && key === lastKey && now - lastSwitch < 80) return
     const source = preview ? null : card?.device || keyboard
-    const keep = showing && previewing === !!preview && output === target
+    const keep = showing && previewing === !!preview && output === target && (preview || app === activeApp)
       && (preview || Locks.same(sourceDevice, source))
     output = target
     const active = Hyprland.activeToplevel?.lastIpcObject
     const window = ToplevelManager.activeToplevel
-    app = window?.appId || active?.class || active?.initialClass || ""
+    app = activeApp || active?.initialClass || ""
     fullscreen = window ? window.fullscreen : !!active?.fullscreen
-    const style = preview ? currentOptions.style : Config.profile(currentOptions, app, fullscreen)
-    if (style === "hide" && options.activeMonitorOnly) { dismiss(); return }
-    streak = !kind && !preview && rows[rows.length - 1] === "layout" && now - lastSwitch < 520 ? streak + 1 : 1
+    previewing = !!preview
+    streak = !kind && !preview && keep && rows[rows.length - 1] === "layout" && now - lastSwitch < 520 ? streak + 1 : 1
+    const outputs = options.activeMonitorOnly || exampleOutput ? [output] : monitors
+    const next = []
+    let accepted = false
+    for (const name of outputs) {
+      const opts = name === output ? currentOptions : forOutput(name)
+      const style = preview ? opts.style : Config.profile(opts, app, fullscreen)
+      if (style === "hide") continue
+      const keys = (card?.keys || [kind || "layout"]).filter(k => preview || k === "layout" || opts[k+"Lock"])
+      if (keys.length) accepted = true
+      const duration = kind ? opts.lockDuration : Config.timing(opts,style,streak).dwell
+      const view = Timeline.view(keep ? viewFor(name) : null,name,keys,now,duration,opts,streak > 1 || demo >= 0)
+      if (view) next.push(view)
+    }
+    if (!accepted) { if (!next.length) dismiss(); return }
     lastSwitch = preview ? 0 : now
     lastKey = key
     if (card) lockCard = card
     sourceDevice = source
-    previewing = !!preview
+    if (!preview) sources.play(kind || "layout", !kind || !!card.device[kind+"Lock"], false)
+    sources.sample()
     if (!kind || !keep) demoIndex = demo === undefined ? -1 : demo
-    const duration = kind ? currentOptions.lockDuration : Config.timing(currentOptions, style, streak).dwell
-    timeline = Timeline.update(keep ? timeline : [], card?.keys || [kind || "layout"], now, duration, currentOptions)
-    if (!kind || !rows.includes("layout")) {
-      expanded = !kind && (streak > 1 || demoIndex >= 0)
-      collapse.stop()
-      if (expanded && duration > 500) { collapse.interval = duration - 240; collapse.restart() }
-    }
-    root.duration = Math.max(...timeline.map(row => row.until)) - now
+    views = next
     showing = true
     sequence++
     schedule(now)
   }
   function schedule(now) {
-    hide.interval = Math.max(1, Math.min(...timeline.map(row => row.until)) - now)
+    hide.interval = Math.max(1, Timeline.deadline(views) - now)
     hide.restart()
   }
   function expire() {
     const now = Date.now()
-    const next = Timeline.live(timeline, now)
-    // Keep the last visual snapshot intact while the window fades out.
-    if (!next.length) { dismiss(); return }
-    timeline = next
+    views = Timeline.advance(views,now)
+    if (!primary) { dismiss(); return }
     schedule(now)
   }
-  function dismiss() { hide.stop(); collapse.stop(); showing = false }
+  function dismiss() { hide.stop(); showing = false }
   function preview() { reveal(null, true) }
   function demo() {
     const current = showing && rows.includes("layout") ? selection : index
@@ -135,15 +201,13 @@ Item {
     sample[kind + "Lock"] = !sample[kind + "Lock"]
     reveal({kind, device: sample}, true)
   }
-  property int duration: 900
   Timer { id: hide; onTriggered: root.expire() }
-  Timer { id: collapse; onTriggered: root.expanded = false }
   onLockedChanged: {
-    if (locked) { dismiss(); settingsOpen = false; clearLocks() }
+    if (locked) { dismiss(); message = ""; settingsOpen = false; clearLocks() }
     else if (initialized) refresh()
   }
-  onMonitorsChanged: if (showing && !monitors.includes(output)) output = target
-  onSettingsOpenChanged: if (!settingsOpen) store.flush()
+  onMonitorsChanged: if (showing && !monitors.includes(output)) dismiss()
+  onSettingsOpenChanged: if (!settingsOpen) { store.end(); store.flush() }
   Loader {
     active: root.settingsOpen
     sourceComponent: Local.Settings { controller: root }
@@ -153,19 +217,25 @@ Item {
     function preview(): string { root.preview(); return root.showing ? "ok" : "unavailable" }
     function demo(): void { root.demo() }
     function previewLock(kind: string): void { root.previewLock(kind) }
+    function insertMode(overwrite: bool): void { root.insert(overwrite) }
+    function scrollLock(): void { sources.scroll() }
     function settings(): void { root.settingsOpen = !root.locked }
     function close(): void { root.settingsOpen = false; root.dismiss() }
     function refresh(): void { root.refresh() }
     function exportConfig(): void { store.exportConfig() }
     function importConfig(): void { store.importConfig() }
     function preset(name: string): string {
-      if (!Config.has(Config.presets, name)) return "unknown preset"
-      if (!store.apply(Object.assign({}, store.values, Config.presets[name]), false)) return "invalid configuration"
+      const data = Config.presetData(root.options, name)
+      if (!data) return "unknown preset"
+      const bound = root.options.themes[root.theme]
+      const patch = bound ? {themes:Object.assign({},root.options.themes,{[root.theme]:Object.assign({},bound,data)})} : data
+      if (!store.apply(Object.assign({}, store.values, patch), false)) return "invalid configuration"
       root.preview()
       return "ok"
     }
     function status(): string {
-      return JSON.stringify({ visible: root.showing, language: strings.language,
+      return JSON.stringify({ visible: root.showing, language: strings.language, version:"2.0.0",
+        placement: root.currentOptions.placement, caretAvailable: !!sources.caret, theme: root.theme,
         settingsLanguage: root.options.settingsLanguage,
         caption: strings.t("layout"), labels: root.codes, selected: root.index, style: root.options.style,
         settings: root.settingsOpen, outputs: root.monitors, error: store.problem, deviceReads: root.reads,
@@ -221,6 +291,10 @@ Item {
     knownNames = rows.map(row => row.name)
     const next = Model.keyboards(rows)
     const previous = devices
+    if (initialized && options.keyboardConnected && next.some(k => !previous.some(p => Locks.same(p,k))))
+      extra("󰌌", strings.t("panel.keyboardConnected"))
+    if (initialized && options.keyboardDisconnected && previous.some(p => !next.some(k => Locks.same(p,k))))
+      extra("󰌌", strings.t("panel.keyboardDisconnected"))
     const changed = Model.change(previous, next, pending)
     pending = []
     const locks = Locks.reconcile(previous, next, lockQueue)
@@ -237,7 +311,8 @@ Item {
     const first = !initialized
     initialized = true
     if (first && codes.length > 1) warmOutput = target
-    const opts = locks.changes.length ? Config.resolve(store.values, target) : options
+    const opts = !options.activeMonitorOnly ? {capsLock:true,numLock:true}
+      : locks.changes.length ? Config.resolve(store.values, target, activeApp, theme) : options
     const card = locks.changes.length ? Locks.presentation(locks.changes, opts) : null
     const layoutChanged = (codes.length > 1 || engine) && ((changed && !engine) || (first && options.showOnStartup))
     // A single devices response can confirm both a layout and one or two locks.
@@ -271,10 +346,11 @@ Item {
       if (event.name === "activelayout") {
         root.layoutEvent(event.parse(2))
       } else if (event.name === "custom") {
-        root.lockEvent(event.data)
+        if (event.data === "osd.language_nt:scroll") sources.scroll()
+        else root.lockEvent(event.data)
       } else if (event.name === "openlayer" || event.name === "closelayer") {
         if (/osk|wvkbd|squeekboard|onboard|maliit|virtual-keyboard/i.test(event.data)
-            || (event.data === "omarchy-osd" && !root.showing && root.options.position === "bottom"))
+            || (event.data === "omarchy-osd" && (!root.showing || root.currentOptions.placement !== "grid")))
           if (root.options.avoidOverlaps) geometry.restart()
       } else if (event.name === "configreloaded") {
         root.pending = []
@@ -321,7 +397,7 @@ Item {
     delegate: Loader {
       id: host
       required property var modelData
-      readonly property bool wanted: root.showing && !root.locked && (!root.options.activeMonitorOnly || root.output === modelData.name)
+      readonly property bool wanted: root.showing && !root.locked && !!root.viewFor(modelData.name)?.active
       // Prepare only the initial monitor in the background. Other monitors
       // pay the creation cost on first use and keep their instance afterwards.
       readonly property bool warm: !!root.warmOutput && root.warmOutput === modelData.name

@@ -1,6 +1,7 @@
 import QtQuick
 import qs.Commons
 import ".." as Plugin
+import "../Config.js" as Config
 
 Rectangle {
   id: stage
@@ -12,11 +13,45 @@ Rectangle {
   property bool num: true
   property bool mixed: false
   readonly property var opts: panel.opts
+  readonly property bool tuning: panel.section === "tuning"
+  readonly property int factor: tuning && panel.slow ? 3 : 1
+  readonly property bool motion: opts.animationsEnabled && !Style.reduceMotion
+  function replay() {
+    if (!motion) { play("layout"); return }
+    demo.restart()
+  }
+  property real phase: 1
+  property bool exiting: false
+  readonly property string effect: exiting ? opts.exitEffect : opts.enterEffect
+  readonly property bool automatic: effect === "auto" && opts.motion !== "fade"
+  readonly property real distance: automatic || effect === "slide" ? (1-phase)*Style.space(opts.travel) : 0
+  onTuningChanged: { demo.stop(); phase = 1 }
+  SequentialAnimation {
+    id: demo
+    ScriptAction { script: { stage.exiting = false; stage.phase = 0 } }
+    NumberAnimation {
+      target: stage; property: "phase"; to: 1
+      duration: Style.duration(stage.opts.animationIn*stage.factor)
+      easing.type: Easing.Bezier; easing.bezierCurve: Config.curve(stage.opts)
+    }
+    PauseAnimation { duration: Style.duration(130) }
+    ScriptAction { script: stage.play("layout") }
+    PauseAnimation { duration: Style.duration(stage.opts.animationSwitch*stage.factor + 240) }
+    ScriptAction { script: stage.exiting = true }
+    NumberAnimation {
+      target: stage; property: "phase"; to: 0
+      duration: Style.duration(stage.opts.animationOut*stage.factor)
+      easing.type: Easing.Bezier; easing.bezierCurve: Config.curve(stage.opts)
+    }
+    PauseAnimation { duration: Style.duration(200) }
+    ScriptAction { script: stage.exiting = false }
+    NumberAnimation { target: stage; property: "phase"; to: 1; duration: Style.duration(140); easing.type: Easing.OutCubic }
+  }
   readonly property bool both: opts.combineLocks && opts.capsLock && opts.numLock
-  function reset() {
+  function reset(forceLayout) {
     mixed = false
     recent.stop()
-    kind = panel.tab === 3 ? (opts.numLock ? "num" : "caps") : "layout"
+    kind = panel.tab === 3 && !forceLayout && !panel.section ? (opts.numLock ? "num" : "caps") : "layout"
   }
   function play(next, external) {
     mixed = recent.running && (mixed || (kind === "layout") !== (next === "layout"))
@@ -47,8 +82,12 @@ Rectangle {
     Plugin.LayoutIndicator {
       id: sampleCard
       anchors.centerIn: parent
+      opacity: stage.phase
+      anchors.horizontalCenterOffset: stage.distance * (options.direction === "left" ? -1 : options.direction === "right" ? 1 : 0)
+      anchors.verticalCenterOffset: stage.distance * (options.direction === "up" || options.direction === "auto" && options.position.startsWith("top") ? -1 : options.direction === "down" || options.direction === "auto" ? 1 : 0)
       scale: Math.min(1, (parent.width - stage.panel.pad) / Math.max(1,width), (parent.height - Style.space(10)) / Math.max(1,height))
-      options: stage.opts
+        * (1-(stage.automatic || stage.effect === "zoom" ? options.zoom*(1-stage.phase)/100 : 0))
+      options: stage.factor === 1 ? stage.opts : Object.assign({},stage.opts,{animationSwitch:stage.opts.animationSwitch*stage.factor})
       mode: stage.panel.tentativeStyle || options.style
       translations: stage.panel.controller.translations
       rows: {
@@ -62,7 +101,7 @@ Rectangle {
       caps: stage.caps
       num: stage.num
       labels: stage.panel.labels
-      selection: stage.sample % labels.length
+      selection: stage.panel.section === "layouts" ? Math.max(0,labels.indexOf(stage.panel.layoutCode)) : stage.sample % labels.length
       expanded: recent.running || !!stage.panel.tentativeStyle
       sequence: stage.sequence
       dwell: recent.interval

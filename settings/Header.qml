@@ -29,6 +29,19 @@ Item {
     anchors.rightMargin: Style.space(12)
     anchors.verticalCenter: parent.verticalCenter
     spacing: Style.space(7)
+    Repeater {
+      model: ["undo","redo"]
+      Action {
+        required property int index
+        required property string modelData
+        visible: header.width > Style.space(645)
+        enabled: !!(index ? header.panel.prefs.future : header.panel.prefs.past).length
+        icon: index ? "󰑎" : "󰕌"
+        tip: header.panel.t(modelData) + (index ? "  Ctrl+Shift+Z" : "  Ctrl+Z")
+        width: height
+        onClicked: header.panel.prefs.history(index === 1)
+      }
+    }
     Rectangle {
       id: languages
       readonly property int current: Config.choices.settingsLanguage.indexOf(header.panel.opts.settingsLanguage)
@@ -96,7 +109,7 @@ Item {
       width: height
       icon: "󰅖"
       tip: header.panel.t("panel.close") + "  Esc"
-      onClicked: header.panel.dismiss()
+      onClicked: header.panel.closeRequested()
     }
   }
 }

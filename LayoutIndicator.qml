@@ -1,5 +1,6 @@
 import QtQuick
 import qs.Commons
+import qs.Commons as Commons
 import qs.Ui
 import "." as Local
 import "Config.js" as Config
@@ -25,28 +26,35 @@ BorderSurface {
   readonly property bool hasKeys: rows.includes("caps") || rows.includes("num")
   readonly property bool moving: animate && options.animationsEnabled && !Style.reduceMotion
   readonly property int speed: moving ? Style.duration(Config.timing(options, mode, streak).switchMs) : 0
-  readonly property int body: Math.round(Style.font.body * options.size / 100)
+  readonly property int body: Math.round(Style.font.body * options.size * options.textSize / 10000)
   function unit(n) { return Style.space(n * options.size / 100) }
-  readonly property int rounding: options.followSystemCorners ? Style.cornerRadius : unit(10)
+  readonly property int rounding: options.followSystemCorners ? Style.cornerRadius : unit(options.cornerSize)
   readonly property int keyHeight: Math.max(unit(32), body + unit(14))
   readonly property int gap: unit(6)
   readonly property int pillWidth: Math.ceil(Math.max(unit(56), keyMetrics.advanceWidth(translations.t("on")) + unit(20),
     keyMetrics.advanceWidth(translations.t("off")) + unit(20)))
   readonly property int keyWidth: keyHeight + Math.ceil(keyMetrics.advanceWidth("Caps Lock")) + unit(30) + pillWidth
-  readonly property int targetPad: hasKeys ? unit(10) : mode === "micro" ? unit(4) : unit(9)
+  readonly property int targetPad: unit((hasKeys ? 10 : ["micro","dot","split"].includes(mode) ? 4 : 9) * options.paddingSize/100)
   property real pad: targetPad
   readonly property var colors: tones
   FontMetrics { id: keyMetrics; font.family: Style.font.family; font.pixelSize: surface.body; font.bold: true }
   Local.ThemePalette {
     id: tones
+    options: surface.options
     animate: surface.moving
     material: surface.options.material
-    custom: surface.hasLayout && Config.has(surface.options.colors, surface.labels[surface.selection])
-      ? surface.options.colors[surface.labels[surface.selection]] : ""
+    custom: {
+      if (!surface.hasLayout) return ""
+      const code = surface.labels[surface.selection]
+      if (Config.has(surface.options.colors,code)) return surface.options.colors[code]
+      if (surface.mode !== "dot" && surface.mode !== "status") return ""
+      return ["",Commons.Color.warning,Commons.Color.urgent,Commons.Color.foreground][surface.selection] || ""
+    }
   }
   color: tones.paper
   radius: Math.min(rounding, height / 2)
-  borderSpec: Border.surfaceSpec("popups", "border", tones.outline, Math.max(1, Style.space(1)))
+  borderSpec: options.customLook ? Border.flat(tones.outline, Style.space(options.outlineWidth))
+    : Border.surfaceSpec("popups", "border", tones.outline, Math.max(1, Style.space(1)))
   LayoutMirroring.enabled: false
   LayoutMirroring.childrenInherit: true
 
@@ -55,7 +63,8 @@ BorderSurface {
   property real frameWidth: Math.max(hasLayout ? layoutRow.targetWidth : 0, hasKeys ? keyWidth : 0) + 2 * targetPad
   component Resize: NumberAnimation {
     duration: surface.options.smoothResize ? surface.speed : 0
-    easing.type: Easing.OutCubic
+    easing.type: Easing.Bezier
+    easing.bezierCurve: Config.curve(surface.options)
   }
   Behavior on frameWidth { Resize {} }
   Behavior on pad { Resize {} }
@@ -97,7 +106,7 @@ BorderSurface {
       labels: surface.labels
       selection: surface.selection
       translations: surface.translations
-      languageNames: surface.languageNames
+      languageNames: surface.languageNames.map((name,i) => surface.options.titles[surface.labels[i]] || name)
       expanded: surface.expanded
       tones: surface.colors
       caps: surface.caps && !surface.rows.includes("caps")

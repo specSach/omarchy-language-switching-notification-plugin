@@ -14,15 +14,42 @@ Item {
   property bool editing: false
   readonly property bool saving: save.running || editing
   property string notice: ""
+  property var past: []
+  property var future: []
+  property bool grouping: false
+  property var groupStart: null
+  function begin() { if (!grouping) { groupStart = values; grouping = true } }
+  function end() {
+    if (!grouping) return
+    grouping = false
+    remember(groupStart, values)
+    groupStart = null
+  }
+  function remember(before, after) {
+    if (JSON.stringify(before) === JSON.stringify(after)) return
+    past = past.slice(-29).concat([before])
+    future = []
+  }
+  function history(redo) {
+    end()
+    const sourceStack = redo ? future : past
+    if (!sourceStack.length || invalidFile) return
+    const old = values
+    if (!apply(sourceStack[sourceStack.length-1], false, true)) return
+    if (redo) { future = future.slice(0,-1); past = past.concat([old]) }
+    else { past = past.slice(0,-1); future = future.concat([old]) }
+  }
 
   function read() {
     if (editing || save.running) return
     const result = Config.validate(Config.parse(source.text))
     invalidFile = result.errors.length > 0
     problem = result.errors.join(", ")
-    if (!invalidFile) values = result.values
+    if (!invalidFile && JSON.stringify(values) !== JSON.stringify(result.values)) {
+      past = []; future = []; values = result.values
+    }
   }
-  function apply(data, replace) {
+  function apply(data, replace, restoring) {
     if (invalidFile && !replace) return false
     const result = Config.validate(data)
     if (result.errors.length || JSON.stringify(result.values, null, 2).length > 65535) {
@@ -32,6 +59,7 @@ Item {
     problem = ""
     notice = ""
     invalidFile = false
+    if (!restoring && !grouping) remember(values, result.values)
     values = result.values
     save.restart()
     return true
@@ -68,6 +96,34 @@ Item {
     const text = importer.text()
     if (!text || !apply(Config.parse(text), false)) { problem = problem || "JSON"; return }
     notice = "imported"
+  }
+  readonly property string presetPath: directory + "osd.language_nt.preset.json"
+  function exportPreset(name) {
+    if (!Config.has(values.userPresets || {}, name)) return
+    const text = JSON.stringify({userPresets:{[name]:values.userPresets[name]}}, null, 2) + "\n"
+    notice = ""
+    single.reload()
+    if (single.text() === text) notice = "exported"
+    else single.setText(text)
+  }
+  function importPreset() {
+    single.reload()
+    const parsed = Config.validate(Config.parse(single.text()))
+    const entries = parsed.values.userPresets || {}
+    if (parsed.errors.length || Object.keys(entries).length !== 1) { problem = "JSON"; return }
+    const name = Object.keys(entries)[0]
+    if (Config.has(values.userPresets || {},name)) { problem = name; return }
+    if (update("userPresets", Object.assign({},values.userPresets,entries))) notice = "imported"
+  }
+  FileView {
+    id: single
+    path: store.presetPath
+    blockAllReads: true
+    preload: false
+    atomicWrites: true
+    printErrors: false
+    onSaved: store.notice = "exported"
+    onSaveFailed: store.problem = "I/O"
   }
   Component.onCompleted: read()
   Component.onDestruction: if (save.running) flush()

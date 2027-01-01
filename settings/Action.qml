@@ -15,8 +15,9 @@ Rectangle {
   property color ink: selected ? Commons.Color.accent : Commons.Color.popups.text
   readonly property bool hovered: hit.containsMouse
   signal clicked()
+  signal resetRequested()
   implicitHeight: Style.space(36)
-  implicitWidth: Math.max(height, content.implicitWidth + Style.space(22))
+  implicitWidth: Math.max(height, caption.implicitWidth + Style.space(icon ? 51 : 22))
   radius: Math.min(Style.cornerRadius, height / 2)
   color: hit.pressed ? Util.alpha(Commons.Color.accent, 0.24)
     : selected ? Util.alpha(Commons.Color.accent, hovered ? 0.21 : 0.15)
@@ -36,8 +37,13 @@ Rectangle {
     id: hit
     anchors.fill: parent
     hoverEnabled: true
+    acceptedButtons: Qt.LeftButton | Qt.RightButton
     cursorShape: Qt.PointingHandCursor
-    onClicked: { action.forceActiveFocus(Qt.MouseFocusReason); action.clicked() }
+    onClicked: mouse => {
+      action.forceActiveFocus(Qt.MouseFocusReason)
+      if (mouse.button === Qt.RightButton) action.resetRequested()
+      else action.clicked()
+    }
   }
   Row {
     id: content
@@ -55,7 +61,9 @@ Rectangle {
       Accessible.ignored: true
     }
     Local.Label {
+      id: caption
       visible: !!action.text
+      width: Math.min(implicitWidth,Math.max(0,action.width - Style.space(action.icon ? 51 : 22)))
       height: action.height
       text: action.text
       color: action.ink

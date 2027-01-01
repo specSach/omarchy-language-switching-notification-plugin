@@ -17,4 +17,28 @@ function update(rows, kinds, now, duration, options) {
   return next
 }
 
-if (typeof module !== "undefined") module.exports = { live, update }
+// One scheduler for all outputs. Keep the final rows for the exit animation.
+function view(previous, name, keys, now, duration, options, expand) {
+  const rows = update(previous?.rows || [], keys, now, duration, options)
+  if (!rows.length) return null
+  const until = Math.max(...rows.map(row => row.until))
+  const collapseAt = keys.includes("layout") ? (expand ? now + duration - (duration > 500 ? 240 : 0) : 0)
+    : previous?.collapseAt || 0
+  return {name, rows, until, dwell: until-now, collapseAt, active:true, expanded:collapseAt > now}
+}
+
+function advance(views, now) {
+  return views.map(v => Object.assign({},v,v.until <= now ? {active:false}
+    : {rows:live(v.rows,now),expanded:v.collapseAt > now}))
+}
+
+function deadline(views) {
+  let next = Infinity
+  for (const v of views) if (v.active) {
+    if (v.expanded) next = Math.min(next,v.collapseAt)
+    for (const row of v.rows) next = Math.min(next,row.until)
+  }
+  return next
+}
+
+if (typeof module !== "undefined") module.exports = { live, update, view, advance, deadline }
