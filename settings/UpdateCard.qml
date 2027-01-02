@@ -9,8 +9,8 @@ Column {
   required property var panel
   readonly property var manager: panel.updates
   readonly property bool available: manager.available
-  readonly property bool installed: !!manager.installed
-  readonly property string title: installed ? "restartHint" : manager.busy ? manager.operation
+  property bool guideOpen: false
+  readonly property string title: manager.busy ? "checking"
     : available ? "updateReady" : manager.problem ? "updates" : manager.checked ? "upToDate" : "skipped"
   readonly property int pad: Style.space(14)
   spacing: Style.space(6)
@@ -26,7 +26,7 @@ Column {
       spacing: Style.space(7)
       Label {
         width: parent.width
-        text: "Language OSD_nt   v"+Releases.current+((card.available || card.installed) ? "  →  v"+(card.manager.installed || card.manager.latest) : "")
+        text: "Language OSD_nt   v"+Releases.current+(card.available ? "  →  v"+card.manager.latest : "")
         font.bold: true
         font.pixelSize: Style.font.title
       }
@@ -59,7 +59,7 @@ Column {
         color: Commons.Color.warning; font.pixelSize: Style.font.body
       }
       Label {
-        width: parent.width; visible: card.manager.checked > 0 && !card.installed
+        width: parent.width; visible: card.manager.checked > 0
         text: card.panel.t("lastCheck")+": "+Qt.locale(card.panel.opts.settingsLanguage === "ru" ? "ru_RU" : "en_US").toString(new Date(card.manager.checked),"d MMM yyyy  HH:mm")
         color: card.panel.muted; font.pixelSize: Style.font.bodySmall
       }
@@ -67,15 +67,15 @@ Column {
         width: parent.width
         spacing: Style.space(4)
         Action {
-          visible: card.available || card.installed
+          visible: card.available
           width: Math.min(parent.width,implicitWidth)
-          enabled: !card.manager.busy && !card.panel.prefs.saving && (card.installed || !card.panel.prefs.invalidFile)
           selected: true
-          objectName: "installRelease"
-          icon: card.installed ? "󰜉" : "󰇚"
-          text: card.panel.t(card.installed ? "restart" : "install")
+          objectName: "updateGuide"
+          icon: card.guideOpen ? "󰅀" : "󰅂"
+          text: card.panel.t("updateGuide")
+          Accessible.expanded: card.guideOpen
           textSize: Style.font.body
-          onClicked: if (card.installed) card.manager.restart(); else card.manager.start(true)
+          onClicked: card.guideOpen = !card.guideOpen
           onActiveFocusChanged: card.panel.follow(this)
         }
         Action {
@@ -86,7 +86,6 @@ Column {
           onActiveFocusChanged: card.panel.follow(this)
         }
         Action {
-          visible: !card.installed
           objectName: "updates"
           enabled: !card.manager.busy
           selected: !card.available
@@ -94,9 +93,17 @@ Column {
           text: card.available ? "" : card.panel.t("checkNow")
           tip: card.panel.t("checkAgain")
           textSize: Style.font.body
-          onClicked: card.manager.start(false)
+          onClicked: card.manager.check()
           onActiveFocusChanged: card.panel.follow(this)
         }
+      }
+      Label {
+        objectName: "updateInstructions"
+        visible: card.available && card.guideOpen
+        width: parent.width
+        wrapMode: Text.Wrap
+        text: card.panel.t("updateInstructions")
+        font.pixelSize: Style.font.body
       }
     }
   }

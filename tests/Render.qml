@@ -23,16 +23,12 @@ ShellRoot {
   property QtObject updates: QtObject {
     property bool unread: true
     property bool available: false
-    property string latest: "2.2.0"
-    property string installed: ""
+    property string latest: "3.3.0"
     property string problem: ""
     property bool busy: false
     property double checked: 1798770000000
     function markRead() { unread = false }
-    function start(install) {
-      if (install) installed = latest
-      available = !install
-    }
+    function check() { available = true }
   }
   property var options: Config.resolve(store.values, "", "", theme)
   property var codes: ["EN","RU"]

@@ -1,8 +1,8 @@
-"""Use a disposable local remote. Never touch the installed plugin or GitHub."""
+"""Release checks consume metadata only, without contacting GitHub in tests."""
 import json
 from pathlib import Path
 import subprocess
-import tempfile
+import sys
 import unittest
 from unittest.mock import patch
 from urllib.error import HTTPError, URLError
@@ -11,132 +11,53 @@ from helpers import update
 
 
 class ReleaseTest(unittest.TestCase):
-    def test_api_filters(self):
-        with patch.object(update.urllib.request, "urlopen") as request:
-            response = request.return_value.__enter__.return_value
-            stable = dict(tag_name="v2.10.0", draft=False, prerelease=False)
-            response.read.return_value = json.dumps(stable).encode()
-            self.assertEqual(update.latest(), "2.10.0")
-            for change in (dict(draft=True), dict(prerelease=True), dict(tag_name="v2.1.0-beta"),
-                           dict(tag_name="v1.0.0/../main"), dict(tag_name="v02.0.0")):
-                response.read.return_value = json.dumps({**stable, **change}).encode()
-                with self.assertRaisesRegex(update.Failure, "badRelease"):
-                    update.latest()
-            request.side_effect = URLError("unreachable")
-            with self.assertRaisesRegex(update.Failure, "offline"):
-                update.latest()
-            request.side_effect = HTTPError(update.API, 429, "rate", None, None)
-            with self.assertRaisesRegex(update.Failure, "rateLimit"):
-                update.latest()
-            request.side_effect = None
-            for body in (b"<html>not a release</html>", b" " * 262145):
-                response.read.return_value = body
-                with self.assertRaisesRegex(update.Failure, "badRelease"):
-                    update.latest()
-
-
-class InstallTest(unittest.TestCase):
     def setUp(self):
-        temp = tempfile.TemporaryDirectory()
-        self.addCleanup(temp.cleanup)
-        base = Path(temp.name)
-        remote = base/"remote"
-        self.root = base/"installed"
-        self.config = base/"osd.language_nt.json"
-        self.config.write_text('{"style":"dot"}\n')
-        self.git(base, "init", "--quiet", "-b", "main", str(remote))
-        manifest = {"id":"osd.language_nt","version":"2.1.0"}
-        (remote/"manifest.json").write_text(json.dumps(manifest))
-        self.git(remote, "add", ".")
-        self.git(remote, "commit", "-qm", "initial")
-        self.git(base, "clone", "-q", str(remote), str(self.root))
-        self.old = self.git(self.root, "rev-parse", "HEAD")
-        for value in ("2.2.0", "2.3.0"):
-            manifest["version"] = value
-            (remote/"manifest.json").write_text(json.dumps(manifest))
-            self.git(remote, "commit", "-qam", value)
-            self.git(remote, "tag", "v"+value)
-        for key, value in (("ROOT", self.root), ("CONFIG", self.config), ("REMOTE", str(remote)),
-                           ("latest", lambda:"2.2.0")):
-            mock = patch.object(update, key, value)
-            mock.start()
-            self.addCleanup(mock.stop)
-        # Use the real manifest checks. Replace only the host-specific CLI.
-        original = update.run
+        request = patch.object(update.urllib.request, "urlopen")
+        self.addCleanup(request.stop)
+        self.open = request.start()
+        self.response = self.open.return_value.__enter__.return_value
+        self.response.geturl.return_value = update.API
+        self.stable = dict(tag_name="v3.2.1", draft=False, prerelease=False)
 
-        def run(*args, **kwargs):
-            if args[:3] == ("omarchy", "plugin", "validate"):
-                if self.fail_after_merge and args[3] == str(self.root) and update.git("rev-parse", "HEAD") != self.old:
-                    raise OSError("validation failed")
-                return b""
-            return original(*args, **kwargs)
+    def test_only_release_number_is_returned(self):
+        self.response.read.return_value = json.dumps({**self.stable, "body": "notes", "assets": [{}]}).encode()
+        self.assertEqual(update.check(), {"latest": "3.2.1"})
+        self.assertEqual(self.open.call_args.args[0].full_url, update.API)
 
-        self.fail_after_merge = False
-        mock = patch.object(update, "run", run)
-        mock.start()
-        self.addCleanup(mock.stop)
+    def test_requires_stable_release(self):
+        for change in (dict(draft=True), dict(prerelease=True), dict(draft=0), dict(prerelease=None)):
+            self.response.read.return_value = json.dumps({**self.stable, **change}).encode()
+            self.assertEqual(update.check(), {"error": "badRelease"})
 
-    def git(self, root, *args):
-        return subprocess.check_output(["git", "-c", "user.name=Test", "-c", "user.email=test@example.invalid",
-                                        "-c", "commit.gpgsign=false", *args], cwd=root, text=True).strip()
+    def test_rejects_noncanonical_tags(self):
+        for tag in ("v2.1.0-beta", "v1.0.0/../main", "v02.0.0", "v1.2.3\n", "v1.2.٣", "3.2.1", None):
+            self.response.read.return_value = json.dumps({**self.stable, "tag_name": tag}).encode()
+            self.assertEqual(update.check(), {"error": "badRelease"})
 
-    def test_installs_exact_tag_instead_of_main_and_backs_up_settings(self):
-        update.install("2.1.0", "2.2.0")
-        self.assertEqual(update.git("rev-parse", "HEAD"), update.git("rev-parse", "v2.2.0"))
-        self.assertEqual(self.config.with_suffix(".before-update.json").read_bytes(), self.config.read_bytes())
+    def test_unexpected_endpoint(self):
+        self.response.geturl.return_value = "https://example.invalid/"
+        self.assertEqual(update.check(), {"error": "badRelease"})
+        self.response.read.assert_not_called()
 
-    def test_rejects_modified_tree_and_changed_release(self):
-        with self.assertRaisesRegex(update.Failure, "changedRelease"):
-            update.install("2.1.0", "2.3.0")
-        (self.root/"local").write_text("keep")
-        with self.assertRaisesRegex(update.Failure, "localChanges"):
-            update.install("2.1.0", "2.2.0")
-        self.assertEqual((self.root/"local").read_text(), "keep")
-        self.assertEqual(update.git("rev-parse","HEAD"), self.old)
+    def test_network_errors(self):
+        for status in (403, 429):
+            self.open.side_effect = HTTPError(update.API, status, "rate", None, None)
+            self.assertEqual(update.check(), {"error": "rateLimit"})
+        self.open.side_effect = URLError("unreachable")
+        self.assertEqual(update.check(), {"error": "offline"})
 
-    def test_bad_install_returns_to_original_tree(self):
-        self.fail_after_merge = True
-        with self.assertRaisesRegex(update.Failure, "rolledBack"):
-            update.install("2.1.0", "2.2.0")
-        self.assertEqual(update.git("rev-parse","HEAD"), self.old)
-        self.assertFalse(update.git("status","--porcelain"))
+    def test_bounded_input(self):
+        for body in (b"<html>", b"[]", b"[" * 2000, b"\xff", json.dumps(self.stable).encode() + b" " * 262144):
+            self.response.read.return_value = body
+            self.assertEqual(update.check(), {"error": "badRelease"})
+            self.response.read.assert_called_with(262145)
 
-    def test_pinned_rollback_checks_settings_before_disabling(self):
-        remote = Path(update.REMOTE)
-        self.git(remote, "tag", "v2.1.0", self.old)
-        update.install("2.1.0", "2.2.0")
-        installed = update.git("rev-parse","HEAD")
-        with patch.object(update, "PREVIOUS", {"2.2.0": ("2.1.0", self.old)}), \
-             patch.object(update, "compatible", side_effect=update.Failure("incompatible")) as check, \
-             patch.object(update, "reenable") as enable:
-            with self.assertRaisesRegex(update.Failure, "incompatible"):
-                update.install("2.2.0", "2.1.0", rollback=True)
-            self.assertEqual(update.git("rev-parse","HEAD"), installed)
-            enable.assert_not_called()
-            check.side_effect = None
-            original = update.run
-
-            def execute(*args, **kwargs):
-                if args[:3] == ("omarchy", "plugin", "disable"):
-                    return b""
-                return original(*args, **kwargs)
-
-            with patch.object(update, "run", execute):
-                update.install("2.2.0", "2.1.0", rollback=True)
-            self.assertEqual(update.git("rev-parse","HEAD"), self.old)
-            self.assertEqual(self.config.with_suffix(".before-rollback.json").read_bytes(), self.config.read_bytes())
-            enable.assert_called_once()
-
-    def test_refuses_a_different_origin_before_fetch(self):
-        self.git(self.root, "remote", "set-url", "origin", "https://example.invalid/other.git")
-        with self.assertRaisesRegex(update.Failure, "wrongOrigin"):
-            update.install("2.1.0", "2.2.0")
-        self.assertEqual(update.git("rev-parse", "HEAD"), self.old)
-
-    def test_mismatched_tag_is_rejected_before_backup_or_checkout(self):
-        remote = Path(update.REMOTE)
-        self.git(remote, "tag", "-f", "v2.2.0", "v2.3.0")
-        with self.assertRaisesRegex(update.Failure, "badRelease"):
-            update.install("2.1.0", "2.2.0")
-        self.assertFalse(self.config.with_suffix(".before-update.json").exists())
-        self.assertEqual(update.git("rev-parse", "HEAD"), self.old)
+    def test_legacy_update_requests_refused(self):
+        # A cached pre-3.2.1 settings window may still invoke the old CLI.
+        for mode in ("install", "rollback"):
+            result = subprocess.run([sys.executable, "-I", str(Path(update.__file__)), mode,
+                                     "3.2.0", "3.2.1", "1798829900000"],
+                                    capture_output=True, timeout=3)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertEqual(result.stdout, b"")
+            self.assertIn(b"Usage: update.py check", result.stderr)

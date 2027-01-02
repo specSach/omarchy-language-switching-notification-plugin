@@ -228,16 +228,4 @@ Item {
       if (!auto.host.locked) { auto.refreshWindow(); focus.restart() }
     }
   }
-  // Only service-only installations from 2.x need a one-time re-enable.
-  Timer {
-    interval: 1400; running: !!auto.host.shell
-    onTriggered: {
-      const groups = Object.values(auto.host.shell?.barConfig?.layout || {})
-      const has = id => groups.some(group => Array.isArray(group) && group.some(e => (e?.id || e) === id))
-      if (has("omarchy.keyboard-layout") && !has("osd.language_nt")) {
-        auto.host.preferences.beforeMigration()
-        Quickshell.execDetached(["omarchy","plugin","enable","osd.language_nt"])
-      }
-    }
-  }
 }

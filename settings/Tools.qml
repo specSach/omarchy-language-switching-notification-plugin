@@ -138,12 +138,5 @@ Column {
     }
     Button { icon:"󰒓"; text:tools.panel.t("build"); enabled:!worker.running; onClicked:tools.run("build") }
     Note { visible:!!tools.status; text:tools.panel.t(tools.status === "probeError" ? tools.status : "working") }
-    Note { text:tools.panel.t("rollbackHint") }
-    Button {
-      enabled:!tools.panel.updates.busy && !tools.prefs.saving && !tools.prefs.invalidFile
-      icon:"󰕌"; text:tools.panel.t(tools.confirm === "rollback" ? "confirmRollback" : "rollback")+" v"+Releases.releases[1].version
-      onClicked:if (tools.confirm === "rollback") { tools.panel.updates.rollback(); tools.confirm = "" } else tools.confirm = "rollback"
-    }
-    Note { visible:!!tools.panel.updates.problem || tools.panel.updates.busy; text:tools.panel.t(tools.panel.updates.problem || "working") }
   }
 }

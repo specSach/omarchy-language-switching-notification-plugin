@@ -35,18 +35,6 @@ Item {
     lastPage = page
     persist()
   }
-  function beforeMigration() {
-    if (diskText && !migration.text()) migration.setText(diskText)
-  }
-  FileView {
-    id:migration
-    path:store.directory+"osd.language_nt.before-v3.json"
-    preload:false
-    blockAllReads:true
-    atomicWrites:true
-    printErrors:false
-    onSaveFailed:store.problem = "backup I/O"
-  }
   function welcomeDone() { introduced = true; persist() }
   function clearJournal() { journal = []; persist() }
   function checkpoint(text) {

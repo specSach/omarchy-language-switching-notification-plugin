@@ -4,16 +4,18 @@
 
 I switch between English and Russian throughout the day. I wanted to see the result as I typed, without looking up at the bar. This Omarchy Shell plugin shows a small, click-through keyboard indicator at the bottom right of the focused monitor.
 
-![Nineteen styles showing English and Russian keyboard layouts](docs/styles-en.gif)
+![Switching keyboard layouts, changing styles and hiding on typing](preview.gif)
 
-The animation compares all 19 styles. Switching again updates the card in place, without stealing focus or adding entries to notification history.
+[Compare all 19 styles](docs/styles-en.gif). Switching again updates the card in place, without stealing focus or adding entries to notification history.
 
 **New in 3.2:** [Simple and Advanced settings](#v32). [Cursor and typing](#v31) · [Bar widget, layout memory, designer and gallery](#v3).
 
 <a id="install"></a>
 ## Install
 
-Use an Omarchy release with Quickshell plugin support. If needed, first configure your layouts under **Setup → Keyboard → Keyboard Inputs**. Keep using your existing shortcut or click the layout widget in the bar.
+Tested with Omarchy 4.6.3, Hyprland 0.57.2 and Quickshell 0.3.2. If needed, configure your layouts under **Setup → Keyboard → Keyboard Inputs**. Keep using your existing shortcut or click the layout widget in the bar.
+
+With `--enable`, Omarchy replaces the stock layout widget and restores it when you disable this plugin. Omit the flag to install without enabling. Plugins run inside the shell process with your user permissions.
 
 ```sh
 omarchy plugin add https://github.com/specSach/omarchy-language-switching-notification-plugin.git --enable
@@ -21,7 +23,7 @@ omarchy plugin add https://github.com/specSach/omarchy-language-switching-notifi
 
 Run `omarchy-shell osd.language_nt preview` to check the current layout. A single XKB layout stays quiet unless you switch input methods or use the optional lock-key integration.
 
-**Already installed?** Update the existing installation:
+**Already installed?** Use Omarchy to update. For Git installations, this command follows the upstream branch, which may differ from a release or a [Marketplace](https://plugins.omarchy.org/) snapshot. If you require a reviewed build, compare the listing’s commit SHA with the branch head before updating.
 
 ```sh
 omarchy plugin update osd.language_nt
@@ -32,12 +34,14 @@ Quickshell can keep the previous service in memory across updates. Restarting th
 
 **Upgrading from 1.3.0:** if you use Caps Lock and Num Lock notifications, add the two [release bindings](#integration) with `release = true`. Updates do not overwrite your `bindings.lua`.
 
-```sh
-omarchy plugin disable osd.language_nt
-omarchy plugin enable osd.language_nt
-omarchy plugin list
-omarchy plugin remove osd.language_nt
-```
+| Action | Command |
+|---|---|
+| Disable | `omarchy plugin disable osd.language_nt` |
+| Enable | `omarchy plugin enable osd.language_nt` |
+| Check installation | `omarchy plugin list` |
+| Remove | `omarchy plugin remove osd.language_nt` |
+
+**After removal**, `~/.config/omarchy/osd.language_nt.json` and local history in `~/.local/state/omarchy/osd.language_nt.*.json` remain available for reinstallation. Remove any bindings you added for this plugin from `bindings.lua`. If you built the caret bridge, log out of Hyprland and back in to unload it. You can then remove `caret-*.so` from `~/.local/share/omarchy/osd.language_nt/`.
 
 <a id="v32"></a>
 ## Two settings modes · 3.2
@@ -93,7 +97,7 @@ Use **System → Interface** for row density, right-click actions, page memory a
 <a id="v3"></a>
 ## Using 3.0
 
-**Bar.** Enabling the plugin replaces `omarchy.keyboard-layout` in place. Disabling or removing it through Omarchy restores the built-in widget. The default section is `centerEnd` if no widget was present. Restart the shell after upgrading from 2.x: the service backs up the old preferences as `osd.language_nt.before-v3.json` and runs `omarchy plugin enable osd.language_nt` once.
+**Bar.** Enabling the plugin replaces `omarchy.keyboard-layout` in place. Disabling or removing it through Omarchy restores the built-in widget. The default section is `centerEnd` if no widget was present. After upgrading from 2.x, restart the shell and run `omarchy plugin enable osd.language_nt` if the stock widget is still present.
 
 Left-click for the next layout, right-click for Settings, scroll either way. Configure actions, text size, icons, locks, single-layout visibility and colors in **Bar**. The stock option loads Omarchy’s original component in the same slot while the OSD stays active.
 
@@ -128,7 +132,7 @@ Enable **Sounds** for per-layout effects. Persistent Caps Lock requires [lock ev
 
 **Tools.** Under `~/.local/state/omarchy/osd.language_nt.*.json`, `history` keeps up to 20 saves, `memory` stores app preferences and optional `statistics` tracks switches and unlocked layout time, including idle time, for the last 31 days. History and statistics can be disabled or cleared. Click a history entry to restore it, `Ctrl+Z` to undo.
 
-Use **Diagnostics** to check dependencies or rebuild the Wayland module. Rollback from 3.2 to `v3.1.0` checks a clean `main`, the current tag, a pinned previous commit and JSON compatibility with Node.js. Successful rollback backs up `.before-rollback.json` and re-enables the plugin. Restart the shell after changing versions.
+Use **Diagnostics** to check dependencies or explicitly build and load the optional [Wayland module](#caret) from local source. Plugin versions are managed outside the settings panel.
 
 <a id="settings"></a>
 ## Settings
@@ -166,9 +170,9 @@ Select **⋯ → What's new**. Click a version to expand its notes. The history 
 
 <img src="docs/news-en.png" width="810" alt="Light theme release history with new features, improvements and fixes">
 
-In **About**, check GitHub manually or disable automatic checks. By default, opening Settings triggers a check at most once every 24 hours. This requires Python and access to `api.github.com`. The version, check time and read marker are stored separately in `~/.local/state/omarchy/osd.language_nt.updates.json`.
+In **System → About**, check GitHub manually or opt into checks when opening settings, at most once every 24 hours. Starting with 3.2.1, automatic checks are off by default. Explicit `autoCheck` preferences are respected. This requires Python and access to `api.github.com`. The version, check time and read marker are stored separately in `~/.local/state/omarchy/osd.language_nt.updates.json`.
 
-When a stable release is available, choose **Release notes** to view it on GitHub or **Update** to install it. This requires a clean `main` branch of the official Git checkout. The plugin validates the tagged release in a temporary directory, backs up existing preferences to `~/.config/omarchy/osd.language_nt.before-update.json`, then fast-forwards to the tag. A failed final validation triggers a rollback. If Omarchy closes Settings while reloading the plugin, reopen it. Choose **Restart shell** to load the new version. The `omarchy plugin update` command above follows the branch tip, which can be newer than the release.
+Choose **Release notes** to view the changes or **How to update** for instructions. The check reads release metadata only. In-plugin installation and rollback have been removed. [Omarchy handles updates](#install).
 
 ### Appearance
 
@@ -355,7 +359,7 @@ Free placement with a top-right exclusion zone and a terminal override:
 | `snap`, `respectBar`, `avoidDock`, `avoidOsd` | `true` | Guides and system panel clearance |
 | `followPointer`, `avoidPointer`, `avoidNotices` | `false` | Follow the pointer, avoid pointer or notifications |
 | `caretFallback` | `pointer` | `pointer`, `recent`, `grid`, `free`, `hide` |
-| `autoCheck` | `true` | Check for stable releases on opening Settings at most once a day |
+| `autoCheck` | `false` | Check for stable releases on opening Settings at most once a day |
 | `side`, `pointerGap` | `auto`, `14` | `auto`, `above`, `below`, `left`, `right`; 0–96 |
 | `zones` | `[]` | Up to eight `{x,y,w,h}` percentage rectangles, minimum width and height 1% |
 | `customLook`, `backgroundColor`, `textColor`, `accentColor`, `borderColor` | `false`, theme colors | `#RRGGBB` |
@@ -444,7 +448,14 @@ omarchy-shell osd.language_nt status | jq       # diagnostics
 
 The service runs inside `omarchy-shell`. `xkbcli` supplies names on startup. Known `activelayout` events use a cache. Device changes, ambiguous events and lock-key signals trigger reconciliation via `hyprctl`. Omarchy's `InputMethodState` supplies Fcitx state.
 
-Optional dependencies: `python` for Scroll Lock and pointer tracking (up to 30 queries per second only while visible), `python-gobject` and `at-spi2-core` for caret and Insert events, PipeWire's `pw-play` for sounds and UPower for battery warnings. The AT-SPI helper listens for events while configured and the session is unlocked.
+**Dependencies.** The core indicator uses Omarchy Shell, Quickshell and `hyprctl`. Git is required for repository installation. Optional components:
+
+- Python 3 for pointer and caret tracking, Scroll Lock, release checks, diagnostics, preset sharing and text conversion. Conversion also requires `libxkbcommon`.
+- `python-gobject` and `at-spi2-core` for caret, edit and Insert events and selection access. Text correction requires explicit opt-in and a user command.
+- `bash`, `jq`, `gcc` with `g++`, `pkgconf` and matching Hyprland headers for the optional native Wayland bridge. Build and load it on demand. An existing build can load when caret mode is active.
+- PipeWire's `pw-play` for sounds; UPower for battery warnings.
+
+**License:** [MIT](LICENSE). Maintained by [specSach](https://github.com/specSach). The bar widget builds on [Omarchy](https://github.com/omacom/omarchy)'s keyboard layout integration (MIT, David Heinemeier Hansson).
 
 From the repository root run `node --test`, `python3 -B -m unittest discover -s tests`, `omarchy plugin validate .`, `bash tests/render.sh ru` and `bash tests/render.sh en`. Add an output directory as the second render argument to save the frames. Node is only required for tests.
 

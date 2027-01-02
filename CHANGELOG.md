@@ -1,5 +1,13 @@
 # Changelog
 
+## 3.2.1
+
+- Установка и откат из панели убраны. Встроенная проверка запрашивает только метаданные GitHub, автоматические запросы по умолчанию выключены. Обновлением управляет Omarchy.
+- Виджет заменяется при включении через Omarchy. Убрано автоматическое повторное включение при запуске для старых установок 2.x.
+- Добавлены лицензия MIT, превью для каталога и список зависимостей на русском и английском.
+
+**English:** Release checks are read-only and automatic requests are opt-in. Use Omarchy to manage updates. The plugin no longer re-enables its widget on startup. Added MIT licensing, marketplace previews and bilingual dependency notes.
+
 ## 3.2.0
 
 - Переключатель «Основной / Расширенный» всегда виден в шапке окна. Режим запоминается независимо от профилей.

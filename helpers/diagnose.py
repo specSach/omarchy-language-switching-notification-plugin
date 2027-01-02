@@ -25,7 +25,7 @@ def diagnostics():
         "XKB": bool((probe(["hyprctl", "-j", "devices"]) or {}).get("keyboards")),
         "AT-SPI": atspi,
         "Wayland": isinstance(probe(["hyprctl", "-j", "language-nt-caret"]), dict),
-        **{name: bool(shutil.which(name)) for name in ("pw-play", "xkbcli", "git", "node", "g++", "pkg-config")}
+        **{name: bool(shutil.which(name)) for name in ("pw-play", "xkbcli", "jq", "g++", "pkg-config")}
     }
 
 

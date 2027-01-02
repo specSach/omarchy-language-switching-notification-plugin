@@ -298,10 +298,10 @@ Item {
       break
     case 44:
       check(!panel.updates.unread,"unread marker")
-      click("release.3.1.0")
+      click("release.3.2.0")
       break
     case 46:
-      check(named(panel,"release.3.1.0").Accessible.expanded,"release accordion")
+      check(named(panel,"release.3.2.0").Accessible.expanded,"release accordion")
       panel.navigate("about")
       break
     case 47:
@@ -309,8 +309,10 @@ Item {
       check(panel.updates.available,"update action")
       break
     case 48:
-      click("installRelease")
-      check(panel.updates.installed === panel.updates.latest,"install action")
+      click("updateGuide")
+      check(named(panel,"updateInstructions").visible && panel.updates.available,"read-only update guide")
+      click("updateGuide")
+      check(!named(panel,"updateInstructions").visible,"collapse update guide")
       break
     case 49:
       panel.locate("caretFallback",1,"")

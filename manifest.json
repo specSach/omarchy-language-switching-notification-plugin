@@ -2,9 +2,10 @@
   "schemaVersion": 1,
   "id": "osd.language_nt",
   "name": "Language OSD_nt",
-  "version": "3.2.0",
+  "version": "3.2.1",
   "author": "specSach",
-  "description": "A theme-aware keyboard layout indicator for Omarchy Shell.",
+  "license": "MIT",
+  "description": "See your keyboard layout at the text cursor or in the bar. Hide the indicator as you type, set per-app rules and choose from 19 theme-aware styles with Caps Lock and Num Lock alerts.",
   "kinds": ["service", "bar-widget"],
   "entryPoints": { "service": "Service.qml", "barWidget": "LanguageBar.qml" },
   "barWidget": {

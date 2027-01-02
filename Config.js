@@ -52,7 +52,7 @@ const switches = {
   miniEnabled:false,miniReplace:false,miniTyping:false,miniHide:true,hideOnType:false,smartSide:false,
   persistentCaps:false,designer:false,statistics:false,historyEnabled:true,convertEnabled:false,
   streaming:false,autoRecord:false,streamMute:true,
-  autoCheck: true, snap: true, followPointer: false, avoidPointer: false, avoidNotices: false, avoidDock: true,
+  autoCheck: false, snap: true, followPointer: false, avoidPointer: false, avoidNotices: false, avoidDock: true,
   avoidOsd: true, respectBar: true, customLook: false, hidden: false,
   soundEnabled: false, differentOff: false, scrollLock: false, insertMode: false,
   keyboardConnected: false, keyboardDisconnected: false, keyboardBattery: false, mouseBattery: false,

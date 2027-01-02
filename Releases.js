@@ -1,6 +1,11 @@
 // Offline release notes: [category, Russian, English]. Dates are UTC.
 const repo = "https://github.com/specSach/omarchy-language-switching-notification-plugin"
 const releases = [
+  {version:"3.2.1",date:"2027-01-02",notes:[
+    ["improved","Установкой обновлений управляет Omarchy. В плагине остались проверка версии, история и инструкция.","Omarchy handles installation. The plugin shows version checks, release notes and update instructions."],
+    ["improved","Автопроверка GitHub теперь включается по желанию. Явный выбор сохранён.","Automatic GitHub checks are opt-in. Existing explicit preferences are respected."],
+    ["fixed","Плагин больше не пытается повторно включить виджет при запуске.","The plugin no longer tries to re-enable the widget on startup."]
+  ]},
   {version:"3.2.0",date:"2027-01-01",notes:[
     ["added","Основной и расширенный режимы переключаются в шапке окна, как в Workspaces.","Switch between Simple and Advanced in the header, just like Workspaces."],
     ["added","В основном режиме доступны девять настроек, живой пример и отдельный сброс.","Simple has nine everyday controls, a live preview and a dedicated reset."],
