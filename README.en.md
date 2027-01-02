@@ -128,7 +128,9 @@ Enable **Sounds** for per-layout effects. Persistent Caps Lock requires [lock ev
 
 <img src="docs/gallery-en.png" width="740" alt="Gallery with preset preview and installation">
 
-**Correct text.** Enable correction in **Tools**. Select up to 8192 characters and invoke `omarchy-shell osd.language_nt convert` with the field focused, e.g. through a custom binding. Pick a pair of layouts and preview. AT-SPI editable fields support replacement and undo until you leave the page. Password fields are skipped. Conversion maps physical key positions in base layouts using `libxkbcommon`. For unsupported applications, paste text manually. Only copying the result changes your clipboard. Text is never saved.
+**Correct text.** Enable correction in **Advanced → System → Tools**. Select up to 8192 characters and invoke `omarchy-shell osd.language_nt convert` with the field focused, e.g. through a custom binding. The plugin reads the selection once via AT-SPI and skips password fields. If the selection is unavailable, paste text into the panel manually.
+
+Choose the source and destination layouts and preview the result. For example, US → RU converts `Ghbdtn` to `Привет`. Click **Copy result**, return to your app and paste it yourself. Since 3.2.2, conversion is copy-only: the plugin never edits your document, simulates keystrokes or writes the text to disk. Preview maps physical key positions via `libxkbcommon` without changing the clipboard.
 
 **Tools.** Under `~/.local/state/omarchy/osd.language_nt.*.json`, `history` keeps up to 20 saves, `memory` stores app preferences and optional `statistics` tracks switches and unlocked layout time, including idle time, for the last 31 days. History and statistics can be disabled or cleared. Click a history entry to restore it, `Ctrl+Z` to undo.
 
@@ -417,7 +419,7 @@ In the **⋯** menu, **Export settings** overwrites `~/.config/omarchy/osd.langu
 
 ```sh
 omarchy-shell osd.language_nt settings          # open settings
-omarchy-shell osd.language_nt convert           # correct selection if enabled
+omarchy-shell osd.language_nt convert           # open a copy of the selection if enabled
 omarchy-shell osd.language_nt preview           # show the actual layout
 omarchy-shell osd.language_nt demo              # demonstrate the next code
 omarchy-shell osd.language_nt previewLock caps  # Caps Lock example

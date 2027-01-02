@@ -87,7 +87,7 @@ const hints = {
   recordingStyle:["Временно заменяет обычное оформление на время записи.","Temporarily replace the normal style during recording."],
   historyEnabled:["Хранит локально до 20 предыдущих настроек для восстановления.","Keep up to 20 previous configurations locally for recovery."],
   statistics:["Считает переключения и время раскладок локально за 31 день.","Count switches and layout time locally for 31 days."],
-  convertEnabled:["Разрешает исправление выделения по явной команде convert через AT-SPI.","Allow selection correction via AT-SPI on an explicit convert command."],
+  convertEnabled:["По команде convert читает выделение через AT-SPI для предпросмотра и копирования. Не изменяет документ.","The convert command reads the selection via AT-SPI for preview and copying. It never edits the document."],
   autoCheck:["При открытии настроек проверяет GitHub не чаще раза в сутки.","Check GitHub at most once a day when settings open."],
   designer:["Заменяет готовый стиль собственным набором элементов.","Replace the built-in style with your own set of elements."],
   parts:["Перетаскивай элементы или меняй порядок стрелками.","Drag elements or reorder them with arrow keys."],

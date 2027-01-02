@@ -1,14 +1,12 @@
 import QtQuick
 import Quickshell.Io
-import Quickshell.Hyprland
 
 Item {
   id: session
   required property var host
   property string value: ""
   property string preview: ""
-  property bool editable: false
-  property bool changed: false
+  property bool stale: false
   property bool problem: false
   property bool waiting: false
   readonly property bool active: worker.running
@@ -21,15 +19,21 @@ Item {
     waiting = true
     worker.running = true
   }
-  function send(action,from,to,text) {
+  function invalidate() {
+    preview = ""
+    stale = waiting
+    problem = false
+  }
+  function convert(from,to,text) {
     if (!active || waiting || host.locked) return
+    invalidate()
     waiting = true
-    worker.write(JSON.stringify({action,from,to,value:text || ""})+"\n")
+    worker.write(JSON.stringify({action:"preview",from,to,value:text})+"\n")
   }
   function clear() {
     worker.running = false
     value = preview = ""
-    editable = changed = problem = waiting = false
+    stale = problem = waiting = false
   }
   Timer { interval:3500; running:session.waiting; onTriggered:{ session.clear(); session.problem = true; session.open() } }
   function open() {
@@ -44,13 +48,11 @@ Item {
         if (!worker.running || session.host.locked) return
         const data = JSON.parse(line)
         session.waiting = false
-        session.problem = !!data.error
-        if (typeof data.value === "string") {
-          session.editable = !!data.editable
-          session.changed = !!data.changed
-          session.value = data.value
+        if (typeof data.value === "string") session.value = data.value
+        if (!session.stale) {
+          session.problem = !!data.error
+          session.preview = data.preview || ""
         }
-        session.preview = data.preview || ""
         session.open()
       }
     }

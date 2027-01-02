@@ -1,5 +1,6 @@
 import QtQuick
 import QtTest
+import Quickshell
 import qs.Commons
 import qs.Commons as Commons
 import "Plugin" as Plugin
@@ -298,10 +299,10 @@ Item {
       break
     case 44:
       check(!panel.updates.unread,"unread marker")
-      click("release.3.2.0")
+      click("release.3.2.1")
       break
     case 46:
-      check(named(panel,"release.3.2.0").Accessible.expanded,"release accordion")
+      check(named(panel,"release.3.2.1").Accessible.expanded,"release accordion")
       panel.navigate("about")
       break
     case 47:
@@ -409,11 +410,30 @@ Item {
       panel.set("convertEnabled",true)
       panel.navigate("convert")
       break
-    case 75:
+    case 74: {
+      const input = named(panel,"convertInput")
+      Quickshell.clipboardText = "untouched"
+      input.text = "a".repeat(8193)
+      check(!named(panel,"convertPreview").enabled && input.text.length === 8193,"reject without truncating")
+      input.text = "Ghbdtn"
+      click("convertPreview")
+      input.text = "Ghbdtn!"
+      break
+    }
+    case 76:
+      check(!panel.controller.converter.waiting && !named(panel,"convertCopy").visible,"ignore stale result")
+      click("convertPreview")
+      break
+    case 77:
+      check(Quickshell.clipboardText === "untouched","preview must not copy")
+      check(panel.controller.converter.preview === "Привет!","layout conversion")
+      click("convertCopy")
+      check(Quickshell.clipboardText === "Привет!" && named(panel,"convertInput").text === "Ghbdtn!","explicit copy only")
       panel.navigate("")
       panel.prefs.apply(snapshot,true)
       break
     case 78:
+      check(!panel.controller.converter.preview && !panel.controller.converter.value,"clear conversion session")
       panel.navigate("gallery")
       check(Object.keys(named(panel,"galleryView").items).length >= 5,"bundled gallery")
       named(panel,"galleryView").run("encode")

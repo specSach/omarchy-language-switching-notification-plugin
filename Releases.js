@@ -1,6 +1,10 @@
 // Offline release notes: [category, Russian, English]. Dates are UTC.
 const repo = "https://github.com/specSach/omarchy-language-switching-notification-plugin"
 const releases = [
+  {version:"3.2.2",date:"2027-01-02",notes:[
+    ["fixed","Конвертер больше не изменяет текст в приложении. Проверь результат, скопируй и вставь его вручную.","The converter no longer edits the original document. Preview the result, then copy and paste it manually."],
+    ["improved","При смене текста или раскладки старый результат скрывается. Длинный ввод больше не обрезается молча.","Changing the text or layouts clears the previous result. Overlong input is no longer silently truncated."]
+  ]},
   {version:"3.2.1",date:"2027-01-02",notes:[
     ["improved","Установкой обновлений управляет Omarchy. В плагине остались проверка версии, история и инструкция.","Omarchy handles installation. The plugin shows version checks, release notes and update instructions."],
     ["improved","Автопроверка GitHub теперь включается по желанию. Явный выбор сохранён.","Automatic GitHub checks are opt-in. Existing explicit preferences are respected."],

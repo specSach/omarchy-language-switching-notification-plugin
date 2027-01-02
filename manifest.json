@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "osd.language_nt",
   "name": "Language OSD_nt",
-  "version": "3.2.1",
+  "version": "3.2.2",
   "author": "specSach",
   "license": "MIT",
   "description": "See your keyboard layout at the text cursor or in the bar. Hide the indicator as you type, set per-app rules and choose from 19 theme-aware styles with Caps Lock and Num Lock alerts.",

@@ -8,15 +8,19 @@ Column {
   readonly property var session: panel.controller.converter
   property int from:0
   property int to:1
+  readonly property bool tooLong: input.text.length > 8192 &&
+    (input.text.length > 16384 || Array.from(input.text).length > 8192)
+  property bool copied:false
   spacing:Style.space(8)
   Component.onCompleted:session.start(false)
   Component.onDestruction:if (session) session.clear()
   Label {
     width:parent.width; wrapMode:Text.Wrap
-    text:view.panel.t(view.session.problem ? "convertProblem" : view.session.editable ? "selectionHint" : "convertHint")
+    text:view.panel.t(view.tooLong ? "convertLimit" : view.session.problem ? "convertProblem"
+      : view.session.value ? "selectionHint" : "convertHint")
   }
   Label {
-    width:parent.width; visible:!view.session.editable
+    width:parent.width; visible:!view.session.value
     text:"omarchy-shell osd.language_nt convert"; color:view.panel.accent
   }
   Row {
@@ -31,39 +35,41 @@ Column {
       onClicked:view.to = (view.to+1)%view.session.layouts.length
     }
     Action {
+      objectName:"convertPreview"
       text:view.panel.t("preview")
-      enabled:!!input.text && !view.session.waiting && view.from !== view.to
-      onClicked:view.session.send("preview",view.session.layouts[view.from],view.session.layouts[view.to],input.text)
+      enabled:!!input.text && !view.tooLong && view.session.active && !view.session.waiting && view.from !== view.to
+      onClicked:{
+        view.copied = false
+        view.session.convert(view.session.layouts[view.from],view.session.layouts[view.to],input.text)
+      }
     }
   }
-  onFromChanged:session.preview = ""
-  onToChanged:session.preview = ""
+  onFromChanged:session.invalidate()
+  onToChanged:session.invalidate()
   Rectangle {
     width:parent.width; height:Style.space(94); color:Util.alpha(view.panel.ink,0.07); radius:Style.cornerRadius
     TextEdit {
       id:input; anchors.fill:parent; anchors.margins:Style.space(8)
+      objectName:"convertInput"
       textFormat:TextEdit.PlainText; wrapMode:TextEdit.Wrap; clip:true; selectByMouse:true
-      text:view.session.value; readOnly:view.session.editable
+      text:view.session.value
       color:view.panel.ink; font.family:Style.font.family; font.pixelSize:Style.font.body
-      onTextChanged:{ if (text.length > 8192) remove(8192,text.length); view.session.preview = "" }
+      onTextChanged:view.session.invalidate()
+    }
+  }
+  Action {
+    objectName:"convertCopy"
+    visible:!!view.session.preview
+    selected:true
+    text:view.panel.t(view.copied ? "copied" : "copyResult")
+    onClicked:{
+      Quickshell.clipboardText = view.session.preview
+      view.copied = true
     }
   }
   Label {
-    width:parent.width; wrapMode:Text.Wrap; maximumLineCount:8
+    visible:!!view.session.preview
+    width:parent.width; wrapMode:Text.Wrap; elide:Text.ElideNone
     color:view.panel.accent; text:view.session.preview
-  }
-  Flow {
-    width:parent.width
-    Action {
-      visible:view.session.editable
-      enabled:!!view.session.preview && !view.session.waiting && view.session.preview !== view.session.value
-      text:view.panel.t("apply"); selected:true
-      onClicked:view.session.send("apply")
-    }
-    Action { visible:view.session.changed; text:view.panel.t("undo"); onClicked:view.session.send("undo") }
-    Action {
-      visible:!!view.session.preview
-      text:view.panel.t("copyResult"); onClicked:Quickshell.clipboardText = view.session.preview
-    }
   }
 }

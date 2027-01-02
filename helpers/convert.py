@@ -1,9 +1,11 @@
-"""One explicit selection per session. Never use the clipboard or simulate keys."""
+"""Read a selection once, then convert plain text without access to the editor."""
 import ctypes as c
 import json
 import re
 import sys
 import time
+
+MAX_CHARS = 8192
 
 
 def keymap(source, destination):
@@ -75,12 +77,12 @@ def selection(pid):
                 break
             span = A.Text.get_selection(obj, 0)
             i, j = span.start_offset, span.end_offset
-            if not 0 <= i < j <= i + 8192:
+            if not 0 <= i < j <= i + MAX_CHARS:
                 break
             value = A.Text.get_text(obj, i, j)
             if len(value) != j-i:
                 break
-            return A, obj, i, value
+            return value
         for i in range(min(obj.get_child_count(), 256)):
             child = obj.get_child_at_index(i)
             if child and len(queue) < 512:
@@ -88,54 +90,28 @@ def selection(pid):
     raise ValueError("selection")
 
 
-def replace(api, obj, pos, before, after):
-    if obj.get_role() == api.Role.PASSWORD_TEXT or len(before) != len(after):
-        raise ValueError("field")
-    text = api.Text
-    edit = api.EditableText
-    end = pos + len(before)
-    if text.get_text(obj, pos, end) != before:
-        raise ValueError("changed")
-    # Insert first: read-only or size-limited widgets must not lose the original.
-    if not edit.insert_text(obj, end, after, len(after.encode())):
-        raise ValueError("insert")
-    if text.get_text(obj, pos, end + len(after)) != before + after:
-        raise ValueError("changed")
-    if not edit.delete_text(obj, pos, end):
-        edit.delete_text(obj, end, end + len(after))
-        raise ValueError("delete")
-
-
 def emit(**data):
     print(json.dumps(data, ensure_ascii=False), flush=True)
 
 
 def main(pid):
-    field = None
-    current = ""
-    if pid > 0:
-        try:
-            api, obj, pos, current = selection(pid)
-            if "EditableText" in obj.get_interfaces():
-                field = api, obj, pos
-        except Exception:
-            pass
-    emit(value=current, editable=bool(field))
-    original = current
-    preview = ""
+    # AT-SPI has no atomic range replacement. Only return a snapshot, even
+    # when the target advertises editing support. Manual input needs no AT-SPI.
+    try:
+        value = selection(pid) if pid > 0 else ""
+    except Exception:
+        value = ""
+    emit(value=value)
     for line in sys.stdin:
         try:
             data = json.loads(line)
-            if data["action"] == "preview":
-                value = current if field else data["value"][:8192]
-                preview = value.translate(keymap(data["from"], data["to"]))
-                emit(preview=preview)
-            elif field and data["action"] in ("apply", "undo"):
-                replacement = preview if data["action"] == "apply" else original
-                replace(*field, current, replacement)
-                current = replacement
-                emit(value=current, editable=True, changed=current != original)
-        except Exception:
+            if data["action"] != "preview":
+                raise ValueError("unsupported action")
+            value = data["value"]
+            if not isinstance(value, str) or not 0 < len(value) <= MAX_CHARS:
+                raise ValueError("input length")
+            emit(preview=value.translate(keymap(data["from"], data["to"])))
+        except (KeyError, TypeError, ValueError, OSError, RecursionError):
             emit(error=True)
 
 
